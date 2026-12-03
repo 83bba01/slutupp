@@ -1,0 +1,71 @@
+name: Deploy SlutUpp staging
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: slutupp-staging
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '26.13.1'
+      - name: Build Next.js
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          cp -a .next/static .next/standalone/.next/static
+          tar -czf "$RUNNER_TEMP/slutupp.tar.gz" -C .next/standalone .
+      - name: Verify host and deploy staging
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.STAGING_SSH_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"; if [[ -n "${SSH_AGENT_PID:-}" ]]; then ssh-agent -k >/dev/null; fi' EXIT
+          ssh-keyscan -T 10 -p 22 -t ed25519 naga.oderland.com > "$ssh_dir/known_hosts"
+          fingerprint=$(ssh-keygen -lf "$ssh_dir/known_hosts" | awk '{print $2}' | sort -u)
+          if [[ "$fingerprint" != 'SHA256:HGElOdd+yh19pL2645owZlOz35ae4tDm8D7M8Dk1UuM' ]]; then
+            echo 'Unexpected SSH host fingerprint.'
+            exit 1
+          fi
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          unset SSH_PRIVATE_KEY
+          printf '#!/bin/sh\nprintf "%%s\\n" "$SSH_PASSPHRASE"\n' > "$ssh_dir/askpass"
+          chmod 700 "$ssh_dir/askpass"
+          eval "$(ssh-agent -s)" >/dev/null
+          SSH_ASKPASS="$ssh_dir/askpass" SSH_ASKPASS_REQUIRE=force ssh-add "$ssh_dir/key" </dev/null
+          unset SSH_PASSPHRASE
+          ssh_options=(-p 22 -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 -o UserKnownHostsFile="$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i "$ssh_dir/key")
+          target=konsult2@naga.oderland.com
+          release="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ssh "${ssh_options[@]}" "$target" "
+            set -eu
+            cd \"\$HOME/apps/slutupp/tstv2.slutupp.se\"
+            mkdir -p releases/$release tmp
+            tar -xzf - -C releases/$release
+            test -f releases/$release/server.js
+            cp -p app.js tmp/app.js.previous
+            printf '%s\\n' \"process.env.HOSTNAME = '127.0.0.1';\" \"require('./releases/$release/server.js');\" > tmp/app.js.new
+            mv tmp/app.js.new app.js
+            touch tmp/restart.txt
+          " < "$RUNNER_TEMP/slutupp.tar.gz"
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 10 https://tstv2.slutupp.se/ | grep -F 'Testmiljön kör Next.js hos Oderland.' >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          ssh "${ssh_options[@]}" "$target" 'cd "$HOME/apps/slutupp/tstv2.slutupp.se" && mv tmp/app.js.previous app.js && touch tmp/restart.txt'
+          echo 'HTTPS verification failed. Restored previous startup file.'
+          exit 1
