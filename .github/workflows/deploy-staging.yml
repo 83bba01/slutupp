@@ -19,7 +19,7 @@ jobs:
           node-version: '26.13.1'
       - name: Build Next.js
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
           cp -a .next/static .next/standalone/.next/static
           tar -czf "$RUNNER_TEMP/slutupp.tar.gz" -C .next/standalone .
