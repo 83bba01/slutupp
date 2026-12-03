@@ -1,0 +1,36 @@
+name: Test staging SSH
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/test-staging-ssh.yml]
+permissions: {}
+jobs:
+  ssh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify host and staging directory
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.STAGING_SSH_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"; if [[ -n "${SSH_AGENT_PID:-}" ]]; then ssh-agent -k >/dev/null; fi' EXIT
+          ssh-keyscan -T 10 -p 22 -t ed25519 naga.oderland.com > "$ssh_dir/known_hosts"
+          fingerprint=$(ssh-keygen -lf "$ssh_dir/known_hosts" | awk '{print $2}' | sort -u)
+          if [[ "$fingerprint" != 'SHA256:HGElOdd+yh19pL2645owZlOz35ae4tDm8D7M8Dk1UuM' ]]; then
+            echo 'Unexpected SSH host fingerprint.'
+            exit 1
+          fi
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          unset SSH_PRIVATE_KEY
+          printf '#!/bin/sh\nprintf "%%s\\n" "$SSH_PASSPHRASE"\n' > "$ssh_dir/askpass"
+          chmod 700 "$ssh_dir/askpass"
+          eval "$(ssh-agent -s)" >/dev/null
+          SSH_ASKPASS="$ssh_dir/askpass" SSH_ASKPASS_REQUIRE=force ssh-add "$ssh_dir/key" </dev/null
+          unset SSH_PASSPHRASE
+          ssh -p 22 -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 -o UserKnownHostsFile="$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i "$ssh_dir/key" konsult2@naga.oderland.com 'test -d "$HOME/apps/slutupp/tstv2.slutupp.se" && printf "%s\n" "SSH login and staging directory verified."'
