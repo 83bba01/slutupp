@@ -9,7 +9,10 @@
     "dev": "next dev"
   },
   "dependencies": {
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
     "next": "^16.2.0",
+    "prisma": "7.10.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

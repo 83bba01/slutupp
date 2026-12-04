@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum CampaignStatus {
+  draft
+  published
+  closed
+}
+
+enum CampaignVisibility {
+  public
+  hidden
+}
+
+enum SignatureStatus {
+  pending
+  confirmed
+  revoked
+}
+
+model User {
+  id        String     @id @default(cuid()) @db.VarChar(30)
+  email     String     @unique @db.VarChar(254)
+  campaigns Campaign[]
+  createdAt DateTime   @default(now())
+}
+
+model Campaign {
+  id                      String              @id @default(cuid()) @db.VarChar(30)
+  slug                    String              @unique @db.VarChar(191)
+  shortCode               String              @unique @db.Char(6)
+  ownerId                 String              @db.VarChar(30)
+  owner                   User                @relation(fields: [ownerId], references: [id])
+  organizerName           String              @db.VarChar(191)
+  title                   String              @db.VarChar(191)
+  recipient               String              @db.VarChar(191)
+  body                    String              @db.LongText
+  coverImageKey           String?             @db.VarChar(512)
+  coverImageAlt           String?             @db.VarChar(255)
+  status                  CampaignStatus      @default(draft)
+  visibility              CampaignVisibility  @default(public)
+  confirmedSignatureCount Int                 @default(0) @db.UnsignedInt
+  locationAddress         String?             @db.VarChar(512)
+  locationPlaceId         String?             @db.VarChar(255)
+  locationLatitude        Float?
+  locationLongitude       Float?
+  facebookGroupUrl        String?             @db.Text
+  facebookPageUrl         String?             @db.Text
+  instagramUrl            String?             @db.Text
+  telegramGroupUrl        String?             @db.Text
+  whatsappGroupUrl        String?             @db.Text
+  signalGroupUrl          String?             @db.Text
+  websiteUrl              String?             @db.Text
+  swishPhoneNumber        String?             @db.VarChar(20)
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+  publishedAt             DateTime?
+  closedAt                DateTime?
+  signatures              Signature[]
+  categories              CampaignCategory[]
+  milestones              CampaignMilestone[]
+
+  @@index([visibility, status, publishedAt])
+}
+
+model Signature {
+  id                       String          @id @default(cuid()) @db.VarChar(30)
+  campaignId               String          @db.VarChar(30)
+  campaign                 Campaign        @relation(fields: [campaignId], references: [id])
+  firstName                String          @db.VarChar(100)
+  lastName                 String          @db.VarChar(100)
+  email                    String          @db.VarChar(254)
+  postalCode               String          @db.VarChar(20)
+  countryCode              String?         @db.Char(2)
+  comment                  String?         @db.Text
+  emailUpdatesOptIn        Boolean
+  status                   SignatureStatus @default(pending)
+  createdAt                DateTime        @default(now())
+  confirmedAt              DateTime?
+  revokedAt                DateTime?
+  verificationTokenHash    String?          @unique @db.Char(64)
+  verificationExpiresAt    DateTime?
+
+  @@unique([campaignId, email])
+  @@index([campaignId, status, id])
+}
+
+model Category {
+  id        Int                @id @default(autoincrement())
+  name      String             @unique @db.VarChar(100)
+  slug      String             @unique @db.VarChar(100)
+  campaigns CampaignCategory[]
+}
+
+model CampaignCategory {
+  campaignId String   @db.VarChar(30)
+  categoryId Int
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  @@id([campaignId, categoryId])
+  @@index([categoryId, campaignId])
+}
+
+model MilestoneDefinition {
+  threshold Int     @id @db.UnsignedInt
+  switchAt  Int?    @db.UnsignedInt
+  enabled   Boolean @default(true)
+}
+
+model CampaignMilestone {
+  campaignId String   @db.VarChar(30)
+  threshold  Int      @db.UnsignedInt
+  reachedAt  DateTime
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+
+  @@id([campaignId, threshold])
+}

@@ -20,8 +20,15 @@ jobs:
       - name: Build Next.js
         run: |
           npm ci --no-audit --no-fund
+          npx --no-install prisma generate
           npm run build
           cp -a .next/static .next/standalone/.next/static
+          mkdir -p .next/standalone/migration-runtime
+          cp -a prisma prisma.config.ts .next/standalone/migration-runtime/
+          cp scripts/start-staging.cjs .next/standalone/
+          tar --exclude='./next' --exclude='./@next' --exclude='./@img' --exclude='./sharp' -cf "$RUNNER_TEMP/migration-dependencies.tar" -C node_modules .
+          mkdir .next/standalone/migration-runtime/node_modules
+          tar -xf "$RUNNER_TEMP/migration-dependencies.tar" -C .next/standalone/migration-runtime/node_modules
           tar -czf "$RUNNER_TEMP/slutupp.tar.gz" -C .next/standalone .
       - name: Verify host and deploy staging
         shell: bash
@@ -56,12 +63,12 @@ jobs:
             tar -xzf - -C releases/$release
             test -f releases/$release/server.js
             cp -p app.js tmp/app.js.previous
-            printf '%s\\n' \"process.env.HOSTNAME = '127.0.0.1';\" \"require('./releases/$release/server.js');\" > tmp/app.js.new
+            printf '%s\\n' \"process.env.HOSTNAME = '127.0.0.1';\" \"require('./releases/$release/start-staging.cjs');\" > tmp/app.js.new
             mv tmp/app.js.new app.js
             touch tmp/restart.txt
           " < "$RUNNER_TEMP/slutupp.tar.gz"
           for attempt in {1..12}; do
-            if curl -fsS --max-time 10 https://tstv2.slutupp.se/ | grep -F 'Testmiljön kör Next.js hos Oderland.' >/dev/null; then
+            if curl -fsS --max-time 10 https://tstv2.slutupp.se/api/health/database | grep -Fx '{"database":"ok"}' >/dev/null; then
               exit 0
             fi
             sleep 5

@@ -1,0 +1,29 @@
+const { spawnSync } = require('node:child_process');
+const { existsSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const runtime = join(__dirname, 'migration-runtime');
+const marker = join(runtime, '.deployed');
+
+if (!process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL is missing in the staging app.');
+}
+
+if (!existsSync(marker)) {
+  const result = spawnSync(process.execPath, [
+    join(runtime, 'node_modules/prisma/build/index.js'), 'migrate', 'deploy',
+  ], {
+    cwd: runtime,
+    encoding: 'utf8',
+    timeout: 45_000,
+  });
+
+  if (result.status !== 0) {
+    const code = (result.stderr ?? '').match(/\bP\d{4}\b/)?.[0];
+    throw new Error(`Staging database migration failed (${code ?? result.error?.code ?? 'unknown error'}).`);
+  }
+
+  writeFileSync(marker, '');
+}
+
+require('./server.js');
