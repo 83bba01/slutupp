@@ -14,6 +14,7 @@ export async function GET() {
 
     prisma ??= new PrismaClient({ adapter: new PrismaMariaDb(databaseUrl) });
     await prisma.campaign.findFirst({ select: { id: true } });
+    await prisma.signature.findFirst({ select: { id: true } });
     const category = await prisma.category.findUnique({ where: { slug: 'demokrati' } });
     const milestone = await prisma.milestoneDefinition.findUnique({ where: { threshold: 500000 } });
     if (!category || !milestone) throw new Error('Initial data is missing');
