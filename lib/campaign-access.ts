@@ -225,6 +225,22 @@ export async function saveCampaignLinks(slug: string, session: string, links: Ca
   });
 }
 
+export async function saveCampaignText(slug: string, session: string, body: string) {
+  return transaction(async tx => {
+    const access = await sessionAccess(slug, session, tx, true);
+    if (!access || access.role !== 'admin') return false;
+    const campaign = await tx.campaign.findUniqueOrThrow({
+      where: { id: access.campaign.id },
+      select: { body: true },
+    });
+    if (campaign.body !== body) {
+      await tx.campaign.update({ where: { id: access.campaign.id }, data: { body } });
+      await logChange(tx, access.campaign.id, access.email, 'body', campaign.body, body);
+    }
+    return true;
+  });
+}
+
 export async function editCampaign(slug: string, session: string, data: EditFields, categoryIds: number[], ownerData: {
   status: 'published' | 'closed'; visibility: 'public' | 'hidden';
 }) {

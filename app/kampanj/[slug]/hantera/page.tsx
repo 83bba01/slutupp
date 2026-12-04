@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
-  isCampaignAdmin, editCampaign, editableFields, campaignLinkFields, saveCampaignLinks, removeEditor, requestManagement, requestOwnerAction, revokeSession, saveAdminSwish,
+  isCampaignAdmin, editCampaign, editableFields, campaignLinkFields, saveCampaignLinks, saveCampaignText, removeEditor, requestManagement, requestOwnerAction, revokeSession, saveAdminSwish,
   sessionAccess, sessionCookie, validEmail, type EditFields, type CampaignLinks,
 } from '../../../../lib/campaign-access';
 import { db } from '../../../../lib/db';
@@ -64,6 +64,14 @@ export default async function ManagePage({ params, searchParams }: {
       visibility: form.get('visibility') === 'public' ? 'public' : 'hidden',
     });
     redirect(path + (saved ? '?status=saved' : '?status=invalid'));
+  }
+
+  async function saveText(form: FormData) {
+    'use server';
+    const body = formValue(form, 'body');
+    if (!body || body.length > 10000) redirect(path + '?status=invalid#kampanjtext');
+    const saved = await saveCampaignText(slug, await readSession(slug), body);
+    redirect(path + (saved ? '?status=saved' : '?status=invalid') + '#kampanjtext');
   }
 
   async function saveLinks(form: FormData) {
@@ -187,7 +195,13 @@ export default async function ManagePage({ params, searchParams }: {
         <button>Spara länkar</button>
       </form>
     </section>
-    {access.role !== 'admin' && <section>
+    {access.role === 'admin' ? <section id="kampanjtext">
+      <h2>Kampanjtext</h2>
+      <form action={saveText}>
+        <label>Kampanjtext<textarea name="body" defaultValue={campaign.body} maxLength={10000} rows={8} required /></label>
+        <button>Spara kampanjtext</button>
+      </form>
+    </section> : <section>
       <h2>Redigera kampanj</h2>
       <form action={save}>
         {editableFields.filter(field => field !== 'locationAddress').map(field => <label key={field}>{labels[field]}
