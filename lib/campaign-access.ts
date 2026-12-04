@@ -18,13 +18,17 @@ const campaignSelect = {
 } satisfies Prisma.CampaignSelect;
 type CampaignAccess = Prisma.CampaignGetPayload<{ select: typeof campaignSelect }>;
 
+function isCampaignAdmin(email: string) {
+  const admins = process.env.SLUTUPP_STAGING === '1' ? process.env.CAMPAIGN_ADMIN_EMAILS?.split(',').map(value => value.trim().toLowerCase()) : undefined;
+  return admins?.includes(email) ?? false;
+}
+
 async function role(store: Store, campaign: CampaignAccess, email: string) {
   if (campaign.status === 'draft') return null;
   if (campaign.owner.email === email) return 'owner' as const;
   const editor = await store.campaignEditor.findUnique({ where: { campaignId_email: { campaignId: campaign.id, email } } });
   if (editor?.acceptedAt) return 'editor' as const;
-  const admins = process.env.SLUTUPP_STAGING === '1' ? process.env.CAMPAIGN_ADMIN_EMAILS?.split(',').map(value => value.trim().toLowerCase()) : undefined;
-  return admins?.includes(email) ? 'admin' as const : null;
+  return isCampaignAdmin(email) ? 'admin' as const : null;
 }
 
 export const sessionCookie = (slug: string) => 'slutupp-manage-' + digest(slug).slice(0, 16);
@@ -44,7 +48,7 @@ export async function sessionAccess(slug: string, token: string, store: Store = 
   const credential = await store.campaignCredential.findUnique({ where: { hash: digest(token) } });
   if (!credential || credential.campaignId !== campaign.id || credential.purpose !== 'session' || credential.expiresAt <= new Date()) return null;
   const access = await role(store, campaign, credential.email);
-  return access ? { campaign, email: credential.email, role: access } : null;
+  return access ? { campaign, email: credential.email, role: access, isAdmin: isCampaignAdmin(credential.email) } : null;
 }
 
 export async function logChange(store: Store, campaignId: string, actorEmail: string, field: string, before: string | null, after: string | null) {
@@ -99,8 +103,9 @@ export async function requestManagement(slug: string, email: string, send?: type
 export async function requestOwnerAction(slug: string, session: string, purpose: 'invite' | 'swish' | 'owner-change', value: string, send?: typeof sendMail) {
   const entry = await transaction(async tx => {
     const access = await sessionAccess(slug, session, tx, true);
-    if (access?.role !== 'owner') return null;
-    const { campaign, email } = access;
+    if (!access || (access.role !== 'owner' && !(access.isAdmin && purpose === 'owner-change'))) return null;
+    const { campaign } = access;
+    const email = campaign.owner.email;
     if (purpose === 'invite') {
       if (value === email) return null;
       const editor = await tx.campaignEditor.upsert({
@@ -179,23 +184,14 @@ export async function redeemLink(token: string, generateQr = generateSwishQr, se
         if (!next) return null;
         return { slug: campaign.slug, next, consumed: entry.hash };
       }
-      const previous = await tx.campaign.findUniqueOrThrow({ where: { id: campaignId }, select: { swishPhoneNumber: true } });
-      const number = value === '-' ? null : value;
-      await tx.campaign.update({ where: { id: campaignId }, data: {
-        swishPhoneNumber: number, swishQr: qr, swishMessage: number ? message : null,
-      } });
-      await logChange(tx, campaignId, email, 'swishPhoneNumber', previous.swishPhoneNumber, number);
+      await writeSwish(tx, campaignId, email, value === '-' ? null : value, qr, message);
     } else if (purpose !== 'manage' || !await role(tx, campaign, email)) {
       return null;
     }
 
     await tx.campaignCredential.deleteMany({ where: { hash: entry.hash } });
     if (purpose === 'swish') return { slug: campaign.slug };
-    const session = newToken();
-    await tx.campaignCredential.create({ data: {
-      campaignId, email, purpose: 'session', hash: digest(session), expiresAt: new Date(Date.now() + 2 * 3600000),
-    } });
-    return { slug: campaign.slug, session };
+    return { slug: campaign.slug, session: await createCampaignSession(tx, campaignId, email) };
   });
   if (result && 'next' in result && result.next) {
     await deliver(result.next, send);
@@ -240,6 +236,40 @@ export async function editCampaign(slug: string, session: string, data: EditFiel
       ...changes,
       ...(access.role === 'owner' && previous.status !== ownerData.status ? { closedAt: ownerData.status === 'closed' ? new Date() : null } : {}),
     } as Prisma.CampaignUpdateInput });
+    return true;
+  });
+}
+
+export async function createCampaignSession(store: Store, campaignId: string, email: string) {
+  const session = newToken();
+  await store.campaignCredential.create({ data: {
+    campaignId, email, purpose: 'session', hash: digest(session), expiresAt: new Date(Date.now() + 2 * 3600000),
+  } });
+  return session;
+}
+
+async function writeSwish(store: Store, campaignId: string, email: string, number: string | null, qr: Uint8Array<ArrayBuffer> | null, message: string | null) {
+  const previous = await store.campaign.findUniqueOrThrow({ where: { id: campaignId }, select: { swishPhoneNumber: true } });
+  await store.campaign.update({ where: { id: campaignId }, data: {
+    swishPhoneNumber: number, swishQr: qr, swishMessage: number ? message : null,
+  } });
+  if (previous.swishPhoneNumber !== number) {
+    await logChange(store, campaignId, email, 'swishPhoneNumber', previous.swishPhoneNumber, number);
+  }
+}
+
+export async function saveAdminSwish(slug: string, session: string, number: string | null) {
+  const access = await sessionAccess(slug, session);
+  if (!access?.isAdmin) return false;
+  const { title } = await db().campaign.findUniqueOrThrow({ where: { id: access.campaign.id }, select: { title: true } });
+  const message = number ? Array.from('Donation SlutUpp: ' + title).slice(0, 50).join('') : null;
+  const qr = number && message ? await generateSwishQr(number, message) : null;
+
+  return transaction(async tx => {
+    const current = await sessionAccess(slug, session, tx, true);
+    if (!current?.isAdmin) return false;
+    await writeSwish(tx, current.campaign.id, current.email, number, qr, message);
+    await tx.campaignCredential.deleteMany({ where: { campaignId: current.campaign.id, purpose: 'swish' } });
     return true;
   });
 }

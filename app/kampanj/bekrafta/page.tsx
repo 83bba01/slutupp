@@ -1,6 +1,7 @@
+import { cookies } from 'next/headers';
 import { createHash } from 'node:crypto';
 import { redirect } from 'next/navigation';
-import { requestManagement } from '../../../lib/campaign-access';
+import { createCampaignSession, sessionCookie } from '../../../lib/campaign-access';
 import { confirmCampaignPublication } from '../../../lib/campaigns';
 import { db } from '../../../lib/db';
 
@@ -32,8 +33,17 @@ export default async function ApproveCampaign({ searchParams }: {
 
   async function approve() {
     'use server';
-    const slug = await confirmCampaignPublication(typeof token === 'string' ? token : '', requestManagement);
-    redirect(slug ? '/kampanj/' + encodeURIComponent(slug) : '/kampanj/bekrafta');
+    let session = '';
+    const slug = await confirmCampaignPublication(typeof token === 'string' ? token : '', async (tx, campaignId, email) => {
+      session = await createCampaignSession(tx, campaignId, email);
+    });
+    if (!slug) redirect('/kampanj/bekrafta');
+    const campaignPath = '/kampanj/' + encodeURIComponent(slug);
+    if (!session) redirect(campaignPath);
+    (await cookies()).set(sessionCookie(slug), session, {
+      httpOnly: true, secure: true, sameSite: 'lax', maxAge: 7200, path: '/',
+    });
+    redirect(campaignPath + '/hantera');
   }
 
   return <main>

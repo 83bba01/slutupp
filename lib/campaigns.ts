@@ -92,21 +92,21 @@ export async function requestCampaignPublication(
   return campaign;
 }
 
-export async function confirmCampaignPublication(token: string, onPublished?: (slug: string, email: string) => Promise<void>) {
+export async function confirmCampaignPublication(token: string, onPublished?: (tx: Prisma.TransactionClient, campaignId: string, email: string) => Promise<void>) {
   if (!/^[\w-]{43}$/.test(token)) return null;
   const publicationTokenHash = tokenHash(token);
 
-  const result = await db().$transaction(async tx => {
+  return db().$transaction(async tx => {
     const now = new Date();
     const published = await tx.campaign.updateMany({
       where: { publicationTokenHash, status: 'draft', publicationExpiresAt: { gt: now } },
       data: { status: 'published', publishedAt: now, publicationExpiresAt: null },
     });
     const campaign = await tx.campaign.findUnique({
-      where: { publicationTokenHash }, select: { slug: true, status: true, owner: { select: { email: true } } },
+      where: { publicationTokenHash }, select: { id: true, slug: true, status: true, owner: { select: { email: true } } },
     });
-    return campaign?.status === 'published' ? { campaign, newlyPublished: !!published.count } : null;
+    if (campaign?.status !== 'published') return null;
+    if (published.count && onPublished) await onPublished(tx, campaign.id, campaign.owner.email);
+    return campaign.slug;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
-  if (result?.newlyPublished && onPublished) await onPublished(result.campaign.slug, result.campaign.owner.email).catch(() => undefined);
-  return result?.campaign.slug ?? null;
 }

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
-  editCampaign, editableFields, removeEditor, requestManagement, requestOwnerAction, revokeSession,
+  editCampaign, editableFields, removeEditor, requestManagement, requestOwnerAction, revokeSession, saveAdminSwish,
   sessionAccess, sessionCookie, validEmail, type EditFields,
 } from '../../../../lib/campaign-access';
 import { db } from '../../../../lib/db';
@@ -67,6 +67,17 @@ export default async function ManagePage({ params, searchParams }: {
       await removeEditor(slug, session, value.toLowerCase());
       redirect(path + '?status=saved');
     }
+    if (purpose === 'admin-swish') {
+      const number = value ? normalizeSwishNumber(value) : null;
+      if (value && !number) redirect(path + '?status=invalid');
+      let saved;
+      try {
+        saved = await saveAdminSwish(slug, session, number);
+      } catch {
+        redirect(path + '?status=swish-failed');
+      }
+      redirect(path + (saved ? '?status=saved' : '?status=invalid'));
+    }
     if (purpose !== 'swish' && purpose !== 'invite' && purpose !== 'owner-change') redirect(path);
     const normalized = purpose === 'swish' ? value ? normalizeSwishNumber(value) : '-' : value.toLowerCase();
     if (!normalized || (purpose !== 'swish' && !validEmail(normalized))) redirect(path + '?status=invalid');
@@ -114,6 +125,7 @@ export default async function ManagePage({ params, searchParams }: {
     <form action={logout}><button>Avsluta session</button></form>
     {status && <p role="status">{status === 'saved' ? 'Ändringarna är sparade.'
       : status === 'requested-owner' ? 'En länk skickas om åtgärden är tillgänglig.'
+      : status === 'swish-failed' ? 'Swish kunde inte uppdateras. Försök igen.'
       : status === 'failed' ? 'Mejlet kunde inte skickas. Försök igen.' : 'Kontrollera uppgifterna och försök igen.'}</p>}
     {access.role !== 'admin' && <section>
       <h2>Redigera kampanj</h2>
@@ -147,6 +159,8 @@ export default async function ManagePage({ params, searchParams }: {
           {editor.email} {editor.acceptedAt ? '· Aktiv' : '· Väntar på godkännande'}
           <form action={changeAccess}><input name="value" type="hidden" value={editor.email} /><button name="purpose" value="remove">Ta bort åtkomst</button></form>
         </li>)}</ul>
+      </>}
+      {(owner || access.isAdmin) && <>
         <form action={changeAccess}>
           <label>Ny ägaradress<input name="value" type="email" required maxLength={254} /></label>
           <button name="purpose" value="owner-change">Bekräfta mejlbyte</button>
@@ -155,7 +169,7 @@ export default async function ManagePage({ params, searchParams }: {
         <form action={changeAccess}>
           <label>Swish-nummer<input name="value" type="tel" defaultValue={campaign.swishPhoneNumber ?? ''} /></label>
           <small>Numret sparas i QR-koden. Töm fältet för att ta bort Swish.</small>
-          <button name="purpose" value="swish">Bekräfta Swish-ändring via e-post</button>
+          <button name="purpose" value={access.isAdmin ? 'admin-swish' : 'swish'}>{access.isAdmin ? 'Spara Swish' : 'Bekräfta Swish-ändring via e-post'}</button>
         </form>
         {campaign.swishPhoneNumber && <img width={150} height={150} alt="Aktuell Swish-QR" src={'/kampanj/' + slug + '/swish-qr'} />}
       </>}

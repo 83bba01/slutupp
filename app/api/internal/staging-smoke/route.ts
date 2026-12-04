@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import nodemailer from 'nodemailer';
 import { confirmCampaignPublication, matchesKey, publishCampaign, requestCampaignPublication } from '../../../../lib/campaigns';
-import { redeemLink, removeEditor, requestManagement, requestOwnerAction, sessionAccess } from '../../../../lib/campaign-access';
+import { createCampaignSession, redeemLink, removeEditor, requestManagement, requestOwnerAction, sessionAccess } from '../../../../lib/campaign-access';
 import { db } from '../../../../lib/db';
 import { campaignPublicationEmail, confirmationEmail } from '../../../../lib/mail';
 import { confirmSignature, requestSignature } from '../../../../lib/signatures';
@@ -54,10 +54,17 @@ export async function POST(request: Request) {
       return token;
     }
 
+    let publicationSession = '';
     if (campaign.status !== 'draft' || campaign.locationAddress !== locationAddress || !publicationToken ||
-        await confirmCampaignPublication(publicationToken) !== campaign.slug) {
-      throw new Error('Campaign publication verification failed');
+        await confirmCampaignPublication(publicationToken, async (tx, id, email) => {
+          publicationSession = await createCampaignSession(tx, id, email);
+        }) !== campaign.slug ||
+        (await sessionAccess(campaign.slug, publicationSession))?.role !== 'owner') {
+      throw new Error('Campaign publication must create an owner session');
     }
+    await confirmCampaignPublication(publicationToken, async () => {
+      throw new Error('Reused publication link must not create another session');
+    });
     const ownerEmail = 'staging-smoke@example.invalid';
     const editorEmail = 'staging-editor@example.invalid';
     const ownerLink = await capture(send => requestManagement(campaign.slug, ownerEmail, send));
