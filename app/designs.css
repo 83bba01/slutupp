@@ -146,7 +146,7 @@ details[open] > summary { margin-bottom: .65rem; }
 
 .campaign-overview { display: grid; align-items: start; gap: 1rem; }
 .campaign-overview > *, .campaign-signing-column > * { min-width: 0; }
-.campaign-signing-column > section { border: 1px solid var(--line); box-shadow: var(--shadow); }
+.campaign-signing-column > section, #skriv-under { border: 1px solid var(--line); box-shadow: var(--shadow); }
 .campaign-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
 .campaign-title-row h1 { overflow-wrap: anywhere; }
 .campaign-report { position: relative; flex: none; }
@@ -177,11 +177,19 @@ details[open] > summary { margin-bottom: .65rem; }
   border-radius: 50%; border: 1px solid var(--line); background: var(--hero-end); box-sizing: border-box;
 }
 .campaign-timeline time { display: block; }
-@media (min-width: 52rem) {
-  .campaign-page { max-width: 76rem; }
-  .campaign-overview { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); gap: 1.35rem; }
-  [data-design="redaktion"] .campaign-overview, [data-design="klarhet"] .campaign-overview { grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr); }
-  [data-design="kustlinje"] .campaign-overview, [data-design="iris"] .campaign-overview { grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr); }
+@media screen and (min-width: 52rem) {
+  .campaign-page {
+    max-width: 76rem; display: grid; align-items: start; column-gap: 1.35rem;
+    grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
+    grid-template-rows: auto min-content auto;
+  }
+  .campaign-page > * { grid-column: 1 / -1; min-width: 0; }
+  .campaign-overview { display: contents; }
+  .campaign-intro { grid-column: 1; grid-row: 2 / 4; }
+  .campaign-signing-column { grid-column: 2; grid-row: 2; }
+  .campaign-page > #skriv-under { grid-column: 2; grid-row: 3; }
+  [data-design="redaktion"] .campaign-page, [data-design="klarhet"] .campaign-page { grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr); }
+  [data-design="kustlinje"] .campaign-page, [data-design="iris"] .campaign-page { grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr); }
 }
 @media (max-width: 51.999rem) {
   .recent-signatures, .recent-comments {

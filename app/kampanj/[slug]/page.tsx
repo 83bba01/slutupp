@@ -219,30 +219,6 @@ export default async function CampaignPage({ params, searchParams }: {
         </strong><time dateTime={signature.createdAt.toISOString()}>{elapsedTime(signature.createdAt, now)}</time>
       </li>)}</ul>
     </section>}
-    {campaign.status === 'published' && <section id="skriv-under" tabIndex={-1} aria-labelledby="sign-campaign-heading" data-sign-status={status && messages[status] ? status : undefined}>
-      <h2 id="sign-campaign-heading">Skriv under</h2>
-      <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
-      {status && messages[status] && <p role="status">{messages[status]}</p>}
-      <form action={sign}>
-        <label>Förnamn<input name="firstName" autoComplete="given-name" maxLength={100} required /></label>
-        <label>Efternamn<input name="lastName" autoComplete="family-name" maxLength={100} required /></label>
-        <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required aria-describedby="email-privacy" /></label>
-        <small id="email-privacy">Vi offentliggör inte din e-post</small>
-        <label>Postnummer<input name="postalCode" autoComplete="postal-code" maxLength={20} required /></label>
-        <label>Land (Frivilligt)<select name="countryCode" autoComplete="country">
-          <option value="">Välj land</option><option value="SE">Sverige</option><option value="NO">Norge</option>
-          <option value="FI">Finland</option><option value="DK">Danmark</option>
-        </select></label>
-        <label>Varför är det här viktigt för dig? (Frivilligt)<textarea name="comment" maxLength={1000} rows={4} /></label>
-        <fieldset>
-          <legend>E-postutskick</legend>
-          <label><input name="emailUpdates" type="radio" value="no" required /> Nej. Jag önskar ingen vidare info.</label>
-          <label><input name="emailUpdates" type="radio" value="yes" required /> Ja, mejla mig om uppdateringar och när den här kampanjen går i mål</label>
-        </fieldset>
-        <button type="submit">SKRIV UNDER</button>
-        <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>
-      </form>
-    </section>}
     </aside>
     </div>
     {updates.length > 0 && <section id="uppdateringar">
@@ -280,5 +256,29 @@ export default async function CampaignPage({ params, searchParams }: {
         value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />}
     </nav>}
     <CampaignTimeline milestones={campaign.milestones} now={now} />
+    {campaign.status === 'published' && <section id="skriv-under" tabIndex={-1} aria-labelledby="sign-campaign-heading" data-sign-status={status && messages[status] ? status : undefined}>
+      <h2 id="sign-campaign-heading">Skriv under</h2>
+      <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
+      {status && messages[status] && <p role="status">{messages[status]}</p>}
+      <form action={sign}>
+        <label>Förnamn<input name="firstName" autoComplete="given-name" maxLength={100} required /></label>
+        <label>Efternamn<input name="lastName" autoComplete="family-name" maxLength={100} required /></label>
+        <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required aria-describedby="email-privacy" /></label>
+        <small id="email-privacy">Vi offentliggör inte din e-post</small>
+        <label>Postnummer<input name="postalCode" autoComplete="postal-code" maxLength={20} required /></label>
+        <label>Land (Frivilligt)<select name="countryCode" autoComplete="country">
+          <option value="">Välj land</option><option value="SE">Sverige</option><option value="NO">Norge</option>
+          <option value="FI">Finland</option><option value="DK">Danmark</option>
+        </select></label>
+        <label>Varför är det här viktigt för dig? (Frivilligt)<textarea name="comment" maxLength={1000} rows={4} /></label>
+        <fieldset>
+          <legend>E-postutskick</legend>
+          <label><input name="emailUpdates" type="radio" value="no" required /> Nej. Jag önskar ingen vidare info.</label>
+          <label><input name="emailUpdates" type="radio" value="yes" required /> Ja, mejla mig om uppdateringar och när den här kampanjen går i mål</label>
+        </fieldset>
+        <button type="submit">SKRIV UNDER</button>
+        <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>
+      </form>
+    </section>}
   </main>;
 }
