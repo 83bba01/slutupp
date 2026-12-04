@@ -7,8 +7,8 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
-  isCampaignAdmin, editCampaign, editableFields, removeEditor, requestManagement, requestOwnerAction, revokeSession, saveAdminSwish,
-  sessionAccess, sessionCookie, validEmail, type EditFields,
+  isCampaignAdmin, editCampaign, editableFields, campaignLinkFields, saveCampaignLinks, removeEditor, requestManagement, requestOwnerAction, revokeSession, saveAdminSwish,
+  sessionAccess, sessionCookie, validEmail, type EditFields, type CampaignLinks,
 } from '../../../../lib/campaign-access';
 import { db } from '../../../../lib/db';
 import { normalizeSwishNumber } from '../../../../lib/swish';
@@ -55,19 +55,27 @@ export default async function ManagePage({ params, searchParams }: {
     'use server';
     const data = Object.fromEntries(editableFields.map(field => [field, formValue(form, field) || null])) as EditFields;
     const categoryIds = [...new Set(form.getAll('categories').map(Number))];
-    const validLink = (value: string | null) => {
-      if (!value) return true;
-      try { return value.length <= 2048 && new URL(value).protocol === 'https:'; } catch { return false; }
-    };
     if (!data.title || data.title.length > 191 || !data.organizerName || data.organizerName.length > 191 ||
       !data.recipient || data.recipient.length > 191 || !data.body || data.body.length > 10000 ||
-      (data.locationAddress?.length ?? 0) > 512 || !editableFields.filter(field => field.endsWith('Url')).every(field => validLink(data[field])) ||
+      (data.locationAddress?.length ?? 0) > 512 ||
       !categoryIds.length || !categoryIds.every(id => Number.isSafeInteger(id) && id > 0)) redirect(path + '?status=invalid');
     const saved = await editCampaign(slug, await readSession(slug), data, categoryIds, {
       status: form.get('status') === 'closed' ? 'closed' : 'published',
       visibility: form.get('visibility') === 'public' ? 'public' : 'hidden',
     });
     redirect(path + (saved ? '?status=saved' : '?status=invalid'));
+  }
+
+  async function saveLinks(form: FormData) {
+    'use server';
+    const links = Object.fromEntries(campaignLinkFields.map(field => [field, formValue(form, field) || null])) as CampaignLinks;
+    const validLink = (value: string | null) => {
+      if (!value) return true;
+      try { return value.length <= 2048 && new URL(value).protocol === 'https:'; } catch { return false; }
+    };
+    if (!Object.values(links).every(validLink)) redirect(path + '?status=invalid#kampanjlankar');
+    const saved = await saveCampaignLinks(slug, await readSession(slug), links);
+    redirect(path + (saved ? '?status=saved' : '?status=invalid') + '#kampanjlankar');
   }
 
   async function changeAccess(form: FormData) {
@@ -146,7 +154,7 @@ export default async function ManagePage({ params, searchParams }: {
     db().campaign.findUniqueOrThrow({
       where: { id: access.campaign.id },
       select: {
-        ...Object.fromEntries(editableFields.map(field => [field, true])) as Record<typeof editableFields[number], true>,
+        ...Object.fromEntries([...editableFields, ...campaignLinkFields].map(field => [field, true])) as Record<typeof editableFields[number] | typeof campaignLinkFields[number], true>,
         status: true, visibility: true, swishPhoneNumber: true, shortCode: true, image: { select: { campaignId: true } },
         categories: { select: { categoryId: true } }, editors: { orderBy: { email: 'asc' } },
       },
@@ -170,21 +178,25 @@ export default async function ManagePage({ params, searchParams }: {
       : status === 'requested-owner' ? 'En länk skickas om åtgärden är tillgänglig.'
       : status === 'swish-failed' ? 'Swish kunde inte uppdateras. Försök igen.'
       : status === 'failed' ? 'Mejlet kunde inte skickas. Försök igen.' : 'Kontrollera uppgifterna och försök igen.'}</p>}
+    <section id="kampanjlankar">
+      <h2>Kampanjens länkar</h2>
+      <form action={saveLinks}>
+        {campaignLinkFields.map(field => <label key={field}>{labels[field]}
+          <input name={field} type="url" maxLength={2048} defaultValue={campaign[field] ?? ''} placeholder="https://" />
+        </label>)}
+        <button>Spara länkar</button>
+      </form>
+    </section>
     {access.role !== 'admin' && <section>
       <h2>Redigera kampanj</h2>
       <form action={save}>
-        {editableFields.filter(field => field !== 'locationAddress' && !field.endsWith('Url')).map(field => <label key={field}>{labels[field]}
+        {editableFields.filter(field => field !== 'locationAddress').map(field => <label key={field}>{labels[field]}
           {field === 'body' ? <textarea name={field} defaultValue={campaign[field] ?? ''} maxLength={10000} required />
             : <input name={field} defaultValue={campaign[field] ?? ''} type="text"
               required={['title', 'organizerName', 'recipient'].includes(field)} />}
         </label>)}
         <CampaignAddress value={campaign.locationAddress ?? ''}
           check={process.env.GOOGLE_MAPS_API ? checkAddress : undefined} />
-        <fieldset><legend>Kampanjens länkar</legend>
-          {editableFields.filter(field => field.endsWith('Url')).map(field => <label key={field}>{labels[field]}
-            <input name={field} type="url" maxLength={2048} defaultValue={campaign[field] ?? ''} placeholder="https://" />
-          </label>)}
-        </fieldset>
         <fieldset><legend>Kategorier</legend>{categories.map(category => <label key={category.id}>
           <input type="checkbox" name="categories" value={category.id}
             defaultChecked={campaign.categories.some(link => link.categoryId === category.id)} /> {category.name}

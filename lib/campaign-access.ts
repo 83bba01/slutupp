@@ -201,10 +201,29 @@ export async function redeemLink(token: string, generateQr = generateSwishQr, se
   return result;
 }
 
-export const editableFields = ['title', 'organizerName', 'recipient', 'body', 'locationAddress',
-  'facebookGroupUrl', 'facebookPageUrl', 'instagramUrl', 'telegramGroupUrl', 'whatsappGroupUrl',
-  'signalGroupUrl', 'websiteUrl'] as const;
+export const editableFields = ['title', 'organizerName', 'recipient', 'body', 'locationAddress'] as const;
+export const campaignLinkFields = ['facebookPageUrl', 'facebookGroupUrl', 'instagramUrl', 'whatsappGroupUrl',
+  'telegramGroupUrl', 'signalGroupUrl', 'websiteUrl'] as const;
 export type EditFields = Pick<Campaign, typeof editableFields[number]>;
+export type CampaignLinks = Pick<Campaign, typeof campaignLinkFields[number]>;
+
+export async function saveCampaignLinks(slug: string, session: string, links: CampaignLinks) {
+  return transaction(async tx => {
+    const access = await sessionAccess(slug, session, tx, true);
+    if (!access) return false;
+    const campaignId = access.campaign.id;
+    const previous = await tx.campaign.findUniqueOrThrow({
+      where: { id: campaignId },
+      select: { facebookPageUrl: true, facebookGroupUrl: true, instagramUrl: true, whatsappGroupUrl: true,
+        telegramGroupUrl: true, signalGroupUrl: true, websiteUrl: true },
+    });
+    for (const field of campaignLinkFields) {
+      if (previous[field] !== links[field]) await logChange(tx, campaignId, access.email, field, previous[field], links[field]);
+    }
+    await tx.campaign.update({ where: { id: campaignId }, data: links });
+    return true;
+  });
+}
 
 export async function editCampaign(slug: string, session: string, data: EditFields, categoryIds: number[], ownerData: {
   status: 'published' | 'closed'; visibility: 'public' | 'hidden';
