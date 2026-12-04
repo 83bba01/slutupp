@@ -1,9 +1,10 @@
+import { CampaignTimeline } from '../../../components/campaign-timeline';
 import { CampaignMap } from '../../../components/campaign-map';
 import { contactCampaign } from '../../../lib/campaign-contact';
 import QRCode from 'qrcode';
 import { CampaignSharing } from '../../../components/campaign-sharing';
 import { CommentReport } from '../../../components/comment-report';
-import { createCommentReport, reportAction, verifyReportCaptcha } from '../../../lib/comment-reports';
+import { campaignReportAction, createCampaignReport, createCommentReport, reportAction, verifyReportCaptcha } from '../../../lib/comment-reports';
 import { elapsedTime } from '../../../lib/relative-time';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -86,6 +87,15 @@ export default async function CampaignPage({ params, searchParams }: {
     } catch { return 'unavailable' as const; }
   }
 
+  async function reportCampaign(_id: string, reason: string, token: string) {
+    'use server';
+    if (typeof reason !== 'string' || typeof token !== 'string' || !reason.trim() || reason.length > 1000) return 'invalid' as const;
+    if (!await verifyReportCaptcha(token, campaignReportAction)) return 'captcha' as const;
+    try {
+      return await createCampaignReport(slug, reason.trim()) ? 'sent' as const : 'unavailable' as const;
+    } catch { return 'unavailable' as const; }
+  }
+
   async function contact(form: FormData) {
     'use server';
     const result = await contactCampaign(slug, {
@@ -125,14 +135,20 @@ export default async function CampaignPage({ params, searchParams }: {
     redirect(url + '?status=sent');
   }
 
+  const siteKey = process.env.RECAPTCHA_SECRET_KEY ? process.env.RECAPTCHA_SITE_KEY ?? '' : '';
+
   return <main className="campaign-page">
     <nav className="campaign-page-navigation" aria-label="Kampanjnavigering">
       <Link href="/kampanjer">Alla kampanjer</Link>
       <Link href={campaignPath + '/hantera'}>Hantera kampanj</Link>
     </nav>
+    <div className="campaign-overview">
     <article className="campaign-intro">
       {slug === 'parker-for-alla-test' && <p className="campaign-demo">Testkampanj · Syntetiska underskrifter och kommentarer</p>}
-      <h1>{campaign.title}</h1>
+      <div className="campaign-title-row">
+        <h1>{campaign.title}</h1>
+        <CommentReport campaign id={'kampanj-' + campaign.id} siteKey={siteKey} action={campaignReportAction} report={reportCampaign} />
+      </div>
       {campaign.image && <figure className="campaign-figure">
         <img className="campaign-cover" src={'/kampanj/' + slug + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
         {slug === 'parker-for-alla-test' && <figcaption>Tantolunden. Foto <a href="https://commons.wikimedia.org/wiki/File:Tantolunden_2026_1.jpg">Ascilto</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>}
@@ -140,22 +156,7 @@ export default async function CampaignPage({ params, searchParams }: {
       <p>Bakom kampanjen: {campaign.organizerName}</p>
       <p>Till: {campaign.recipient}</p>
 
-      <section className="campaign-goal">
-        <h2>Underskrifter och mål</h2>
-        <p><strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> bekräftade underskrifter</p>
-        {goal && <><p>Mål: <strong>{goal.threshold.toLocaleString('sv-SE')}</strong> underskrifter</p>
-          <progress aria-label="Framsteg mot målet" value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />
-          {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
-        </>}
-      </section>
       <p className="campaign-body">{campaign.body}</p>
-      {campaign.milestones.length > 0 && <section>
-        <h2>Uppnådda milstolpar</h2>
-        <ul>{campaign.milestones.map(milestone => <li key={milestone.threshold}>
-          {milestone.threshold.toLocaleString('sv-SE')} underskrifter · <time dateTime={milestone.reachedAt.toISOString()}
-            title={milestone.reachedAt.toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm' })}>{elapsedTime(milestone.reachedAt, now)}</time>
-        </li>)}</ul>
-      </section>}
       {campaign.swishMessage && <section>
         <h2>Stöd kampanjen med Swish</h2>
         <a href={'/kampanj/' + slug + '/swish'} className="swish-mobile" aria-label="Öppna Swish">
@@ -171,6 +172,48 @@ export default async function CampaignPage({ params, searchParams }: {
         <ul>{campaign.history.map((change, index) => <li key={index}>{change.before} → {change.after}</li>)}</ul>
       </details>}
     </article>
+    <aside className="campaign-signing-column" aria-label="Stöd kampanjen">
+      <section className="campaign-goal">
+        <h2>Underskrifter och mål</h2>
+        <p><strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> bekräftade underskrifter</p>
+        {goal && <><p>Mål: <strong>{goal.threshold.toLocaleString('sv-SE')}</strong> underskrifter</p>
+          <progress aria-label="Framsteg mot målet" value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />
+          {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
+        </>}
+      </section>
+    {recent.length > 0 && <section>
+      <h2 id="recent-signatures-title">Senaste underskrifterna</h2>
+      <ul className="recent-signatures" tabIndex={0} aria-labelledby="recent-signatures-title">{recent.map(signature => <li key={signature.id}>
+        <strong>{signature.firstName} {Array.from(signature.lastName.trim())[0]?.toLocaleUpperCase('sv-SE')}.
+        </strong><time dateTime={signature.createdAt.toISOString()}>{elapsedTime(signature.createdAt, now)}</time>
+      </li>)}</ul>
+    </section>}
+    {campaign.status === 'published' && <section id="skriv-under">
+      <h2>Skriv under</h2>
+      <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
+      {status && messages[status] && <p role="status">{messages[status]}</p>}
+      <form action={sign}>
+        <label>Förnamn<input name="firstName" autoComplete="given-name" maxLength={100} required /></label>
+        <label>Efternamn<input name="lastName" autoComplete="family-name" maxLength={100} required /></label>
+        <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required aria-describedby="email-privacy" /></label>
+        <small id="email-privacy">Vi offentliggör inte din e-post</small>
+        <label>Postnummer<input name="postalCode" autoComplete="postal-code" maxLength={20} required /></label>
+        <label>Land (Frivilligt)<select name="countryCode" autoComplete="country">
+          <option value="">Välj land</option><option value="SE">Sverige</option><option value="NO">Norge</option>
+          <option value="FI">Finland</option><option value="DK">Danmark</option>
+        </select></label>
+        <label>Varför är det här viktigt för dig? (Frivilligt)<textarea name="comment" maxLength={1000} rows={4} /></label>
+        <fieldset>
+          <legend>E-postutskick</legend>
+          <label><input name="emailUpdates" type="radio" value="no" required /> Nej. Jag önskar ingen vidare info.</label>
+          <label><input name="emailUpdates" type="radio" value="yes" required /> Ja, mejla mig om uppdateringar och när den här kampanjen går i mål</label>
+        </fieldset>
+        <button type="submit">SKRIV UNDER</button>
+        <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>
+      </form>
+    </section>}
+    </aside>
+    </div>
     {updates.length > 0 && <section id="uppdateringar">
       <h2>Kampanjuppdateringar</h2>
       {updates.map(update => <article className="campaign-update" id={'uppdatering-' + update.id} key={update.id}>
@@ -198,48 +241,20 @@ export default async function CampaignPage({ params, searchParams }: {
         </form>
       </details>
     </section>
-    {campaign.status === 'published' && <section id="skriv-under">
-      <h2>Skriv under</h2>
-      <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
-      {status && messages[status] && <p role="status">{messages[status]}</p>}
-      <form action={sign}>
-        <label>Förnamn<input name="firstName" autoComplete="given-name" maxLength={100} required /></label>
-        <label>Efternamn<input name="lastName" autoComplete="family-name" maxLength={100} required /></label>
-        <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required aria-describedby="email-privacy" /></label>
-        <small id="email-privacy">Vi offentliggör inte din e-post</small>
-        <label>Postnummer<input name="postalCode" autoComplete="postal-code" maxLength={20} required /></label>
-        <label>Land (Frivilligt)<select name="countryCode" autoComplete="country">
-          <option value="">Välj land</option><option value="SE">Sverige</option><option value="NO">Norge</option>
-          <option value="FI">Finland</option><option value="DK">Danmark</option>
-        </select></label>
-        <label>Varför är det här viktigt för dig? (Frivilligt)<textarea name="comment" maxLength={1000} rows={4} /></label>
-        <fieldset>
-          <legend>E-postutskick</legend>
-          <label><input name="emailUpdates" type="radio" value="no" required /> Nej. Jag önskar ingen vidare info.</label>
-          <label><input name="emailUpdates" type="radio" value="yes" required /> Ja, mejla mig om uppdateringar och när den här kampanjen går i mål</label>
-        </fieldset>
-        <button type="submit">SKRIV UNDER</button>
-        <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>
-      </form>
-    </section>}
-    {recent.length > 0 && <section>
-      <h2>Senaste underskrifterna</h2>
-      <ul>{recent.map(signature => <li key={signature.id}>
-        {signature.firstName} {Array.from(signature.lastName.trim())[0]?.toLocaleUpperCase('sv-SE')}.
-        {' · '}<time dateTime={signature.createdAt.toISOString()}>{elapsedTime(signature.createdAt, now)}</time>
-      </li>)}</ul>
-    </section>}
     {(comments.length > 0 || commentPage > 1) && <section id="kommentarer">
-      <h2>Kommentarer</h2>
-      {comments.slice(0, 12).map(comment => <article className="campaign-comment" key={comment.id}>
+      <h2 id="recent-comments-title">{commentPage > 1 ? 'Äldre kommentarer' : 'Senaste kommentarerna'}</h2>
+      <ul className="recent-comments" tabIndex={0} aria-labelledby="recent-comments-title">
+      {comments.slice(0, 12).map(comment => <li key={comment.id}><article className="campaign-comment">
         <header><strong>{comment.firstName}</strong>{' · '}<time dateTime={comment.createdAt.toISOString()}>
           {comment.createdAt.toLocaleDateString('sv-SE', { dateStyle: 'long', timeZone: 'Europe/Stockholm' })}
         </time></header>
         <p className="campaign-body">{comment.comment}</p>
-        <CommentReport id={comment.id} siteKey={process.env.RECAPTCHA_SECRET_KEY ? process.env.RECAPTCHA_SITE_KEY ?? '' : ''} action={reportAction} report={report} />
-      </article>)}
+        <CommentReport id={comment.id} siteKey={siteKey} action={reportAction} report={report} />
+      </article></li>)}
+      </ul>
       {commentPage > 1 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage - 1) + '#kommentarer'}>Nyare kommentarer</Link></p>}
       {comments.length > 12 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage + 1) + '#kommentarer'}>Äldre kommentarer</Link></p>}
     </section>}
+    <CampaignTimeline milestones={campaign.milestones} now={now} />
   </main>;
 }

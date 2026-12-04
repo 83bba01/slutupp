@@ -6,7 +6,7 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { contactCampaign } from '../../../../lib/campaign-contact';
-import { createCommentReport } from '../../../../lib/comment-reports';
+import { createCampaignReport, createCommentReport } from '../../../../lib/comment-reports';
 import { readFile } from 'node:fs/promises';
 import nodemailer from 'nodemailer';
 import { confirmCampaignPublication, matchesKey, publishCampaign, requestCampaignPublication } from '../../../../lib/campaigns';
@@ -222,6 +222,12 @@ export async function POST(request: Request) {
     if (!mailRecipient.updateUnsubscribeToken || !await unsubscribeCampaignUpdates(mailRecipient.updateUnsubscribeToken) ||
         (await db().signature.findUniqueOrThrow({ where: { id: signature.id } })).emailUpdatesOptIn) {
       throw new Error('The mailing worker must provide a working unsubscribe token');
+    }
+
+    if (!await createCampaignReport(campaign.slug, 'Campaign review test') ||
+        !await createCampaignReport(campaign.slug, 'Campaign review test') ||
+        await db().campaignReport.count({ where: { campaignId: campaign.id } }) !== 1) {
+      throw new Error('Campaign reporting or duplicate protection failed');
     }
 
     const reason = 'Test report';

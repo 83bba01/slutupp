@@ -74,6 +74,7 @@ model Campaign {
   image                   CampaignImage?
   signatureRequests       SignatureRequest[]
   updates                 CampaignUpdate[]
+  reports                 CampaignReport[]
   contactMessages         CampaignContact[]
   signatures              Signature[]
   categories              CampaignCategory[]
@@ -266,4 +267,16 @@ model CampaignUpdate {
 
   @@index([campaignId, createdAt])
   @@index([mailRequested, mailFinishedAt, createdAt], map: "campaign_update_mail_queue_idx")
+}
+
+model CampaignReport {
+  id         String    @id @default(cuid()) @db.VarChar(30)
+  campaignId String    @db.VarChar(30)
+  campaign   Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  reason     String    @db.Text
+  createdAt  DateTime  @default(now())
+  reviewedAt DateTime?
+
+  @@index([reviewedAt, createdAt])
+  @@index([campaignId, reviewedAt])
 }

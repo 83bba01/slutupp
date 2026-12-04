@@ -6,8 +6,8 @@ import { useState } from 'react';
 type Captcha = { ready: (callback: () => void) => void; execute: (key: string, options: { action: string }) => Promise<string> };
 type ReportResult = 'sent' | 'invalid' | 'captcha' | 'unavailable';
 
-export function CommentReport({ id, siteKey, action, report }: {
-  id: string; siteKey: string; action: string; report: (id: string, reason: string, token: string) => Promise<ReportResult>;
+export function CommentReport({ id, siteKey, action, report, campaign = false }: {
+  campaign?: boolean; id: string; siteKey: string; action: string; report: (id: string, reason: string, token: string) => Promise<ReportResult>;
 }) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -33,17 +33,19 @@ export function CommentReport({ id, siteKey, action, report }: {
     }
   }
 
-  return <div>
+  return <div className={campaign ? "campaign-report" : undefined}>
     {result === 'sent' ? <p role="status">Tack. Din rapport har skickats till granskning.</p>
-      : <button type="button" className="comment-report-button" aria-expanded={open} aria-controls={'report-' + id}
-        onClick={() => setOpen(!open)}>{open ? 'Stäng rapportformuläret' : 'Rapportera kommentar'}</button>}
+      : <button type="button" className={campaign ? "campaign-report-button" : "comment-report-button"} aria-label={campaign ? open ? "Stäng kampanjrapport" : "Rapportera kampanj" : undefined} title={campaign ? "Rapportera kampanj" : undefined} aria-expanded={open} aria-controls={'report-' + id}
+        onClick={() => setOpen(!open)}>{campaign ? <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 21V4m0 1c5-4 9 2 14-1v10c-5 3-9-3-14 1" />
+        </svg> : open ? 'Stäng rapportformuläret' : 'Rapportera kommentar'}</button>}
     {open && <div id={'report-' + id}>
       {siteKey ? <>
         <Script src={'https://www.google.com/recaptcha/api.js?render=' + encodeURIComponent(siteKey)}
           onReady={() => (window as Window & { grecaptcha?: Captcha }).grecaptcha?.ready(() => setReady(true))}
           onError={() => setResult('unavailable')} />
         <form onSubmit={submit}>
-          <label>Varför är kommentaren olämplig?
+          <label>{campaign ? "Varför bör kampanjen granskas?" : "Varför är kommentaren olämplig?"}
             <textarea autoFocus value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} rows={3} required />
           </label>
           <button type="submit" disabled={!ready || busy}>{busy ? 'Skickar…' : 'Skicka rapport'}</button>

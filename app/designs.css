@@ -78,7 +78,7 @@ button.comment-report-button { color: var(--accent); background: transparent; }
 .footer-inner { max-width: 72rem; margin: auto; padding: 2.7rem 1.25rem; display: grid; gap: 1.5rem 4rem; }
 .footer-inner p { max-width: 39ch; }
 .footer-inner nav { display: flex; flex-wrap: wrap; align-content: start; gap: .6rem 1.5rem; }
-.campaign-page > .campaign-intro {
+.campaign-overview > .campaign-intro {
   background: linear-gradient(140deg, var(--hero), var(--hero-end)); border: 1px solid var(--line);
   padding: clamp(1.35rem, 5vw, 3.75rem); box-shadow: var(--shadow);
 }
@@ -97,13 +97,6 @@ button.comment-report-button { color: var(--accent); background: transparent; }
 [data-design="klarhet"] .campaign-page > section { border-inline: 0; }
 @media (min-width: 52rem) {
   .footer-inner { grid-template-columns: 1fr 1fr; }
-  [data-design="kustlinje"] .campaign-page, [data-design="medborgare"] .campaign-page, [data-design="nattljus"] .campaign-page {
-    max-width: 76rem; display: grid; gap: 1rem; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    align-items: start;
-  }
-  :is([data-design="kustlinje"], [data-design="medborgare"], [data-design="nattljus"]) .campaign-page > * { grid-column: 1 / -1; }
-  :is([data-design="kustlinje"], [data-design="medborgare"], [data-design="nattljus"]) .campaign-page:has(#skriv-under) > .campaign-intro { grid-column: 1; grid-row: 2; }
-  :is([data-design="kustlinje"], [data-design="medborgare"], [data-design="nattljus"]) .campaign-page > #skriv-under { grid-column: 2; grid-row: 2; }
   :is([data-design="iris"], [data-design="solvarm"]) .campaign-intro h1 { max-width: 15ch; }
 }
 @media print {
@@ -149,4 +142,56 @@ details[open] > summary { margin-bottom: .65rem; }
 @media (min-width: 52rem) {
   [data-design="lerjord"] .campaign-intro .campaign-figure { float: right; width: 43%; margin: 0 0 1.35rem 1.4rem; }
   [data-design="lerjord"] .campaign-intro::after { display: block; content: ''; clear: both; }
+}
+
+.campaign-overview { display: grid; align-items: start; gap: 1rem; }
+.campaign-overview > *, .campaign-signing-column > * { min-width: 0; }
+.campaign-signing-column > section { border: 1px solid var(--line); box-shadow: var(--shadow); }
+.campaign-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.campaign-title-row h1 { overflow-wrap: anywhere; }
+.campaign-report { position: relative; flex: none; }
+.campaign-report-button { background: transparent; color: var(--muted); padding: .6rem; line-height: 0; }
+.campaign-report-button:hover { color: var(--accent); background: var(--surface); }
+.campaign-report [id^="report-"] {
+  position: absolute; z-index: 2; inset-inline-end: 0; min-width: min(16rem, 60vw);
+  background: var(--surface); border: 1px solid var(--line); padding: 1rem; border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.campaign-report > p { position: relative; max-width: 12ch; font-size: .85rem; }
+.recent-signatures, .recent-comments, .campaign-timeline { margin: 0; padding: 0; list-style: none; }
+.recent-signatures { max-height: 13rem; overflow-y: auto; padding-inline-end: .5rem; scrollbar-width: thin; }
+.recent-signatures li { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; padding: .48rem .3rem; }
+.recent-signatures li + li { border-top: 1px solid var(--line); }
+.recent-signatures time, .campaign-timeline time { color: var(--muted); font-size: .87rem; }
+.recent-signatures strong { overflow-wrap: anywhere; }
+.recent-comments > li { min-width: 0; }
+.campaign-timeline { --icon-size: 2.45rem; }
+.campaign-timeline li { position: relative; display: grid; grid-template-columns: var(--icon-size) minmax(0, 1fr); gap: .8rem; align-items: start; }
+.campaign-timeline li:not(:last-child) { padding-bottom: 1.1rem; }
+.campaign-timeline li:not(:last-child)::before {
+  content: ''; position: absolute; width: 2px; background: var(--line);
+  inset-inline-start: calc(var(--icon-size) / 2 - 1px); inset-block: calc(var(--icon-size) / 2) calc(var(--icon-size) / -2);
+}
+.campaign-timeline-icon {
+  position: relative; display: grid; place-items: center; width: var(--icon-size); height: var(--icon-size);
+  border-radius: 50%; border: 1px solid var(--line); background: var(--hero-end); box-sizing: border-box;
+}
+.campaign-timeline time { display: block; }
+@media (min-width: 52rem) {
+  .campaign-page { max-width: 76rem; }
+  .campaign-overview { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); gap: 1.35rem; }
+  [data-design="redaktion"] .campaign-overview, [data-design="klarhet"] .campaign-overview { grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr); }
+  [data-design="kustlinje"] .campaign-overview, [data-design="iris"] .campaign-overview { grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr); }
+}
+@media (max-width: 51.999rem) {
+  .recent-signatures, .recent-comments {
+    display: flex; gap: .65rem; max-height: none; overflow-x: auto; overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity; padding: .2rem .15rem .65rem; scrollbar-width: thin;
+  }
+  .recent-signatures li, .recent-signatures li + li {
+    flex: 0 0 min(68%, 9rem); display: grid; gap: .15rem; align-content: start; padding: .6rem .75rem;
+    border: 1px solid var(--line); border-radius: max(.3rem, calc(var(--radius) / 2)); scroll-snap-align: start;
+  }
+  .recent-comments > li { flex: 0 0 min(84%, 18rem); scroll-snap-align: start; }
+  .recent-comments .campaign-comment { margin: 0; border-color: var(--line); }
 }

@@ -1,9 +1,11 @@
-import { transaction } from './campaign-access';
+import { lock, transaction } from './campaign-access';
 import { adminAccess } from './campaign-tools';
 
 export const reportAction = 'report_comment';
 
-export async function verifyReportCaptcha(token: string) {
+export const campaignReportAction = 'report_campaign';
+
+export async function verifyReportCaptcha(token: string, action = reportAction) {
   const secret = process.env.RECAPTCHA_SECRET_KEY;
   if (!process.env.RECAPTCHA_SITE_KEY || !secret || !token || token.length > 4096) return false;
   try {
@@ -16,7 +18,7 @@ export async function verifyReportCaptcha(token: string) {
     if (!response.ok) return false;
     const verified = await response.json();
     const hostname = new URL(process.env.APP_URL ?? 'https://tstv2.slutupp.se').hostname;
-    return verified.success === true && verified.action === reportAction &&
+    return verified.success === true && verified.action === action &&
       verified.hostname === hostname && typeof verified.score === 'number' && verified.score >= 0.5;
   } catch {
     return false;
@@ -36,6 +38,21 @@ export async function createCommentReport(slug: string, signatureId: string, rea
       where: { signatureId, reason, status: 'pending' }, select: { id: true },
     });
     if (!existing) await tx.commentReport.create({ data: { signatureId, reason } });
+    return true;
+  });
+}
+
+export async function createCampaignReport(slug: string, reason: string) {
+  return transaction(async tx => {
+    const campaign = await tx.campaign.findUnique({ where: { slug }, select: { id: true } });
+    if (!campaign) return false;
+    await lock(tx, campaign.id);
+    const current = await tx.campaign.findUniqueOrThrow({ where: { id: campaign.id }, select: { status: true } });
+    if (current.status !== 'published' && current.status !== 'closed') return false;
+    const existing = await tx.campaignReport.findFirst({
+      where: { campaignId: campaign.id, reason, reviewedAt: null }, select: { id: true },
+    });
+    if (!existing) await tx.campaignReport.create({ data: { campaignId: campaign.id, reason } });
     return true;
   });
 }
