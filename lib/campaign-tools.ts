@@ -1,19 +1,71 @@
 import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import sharp from 'sharp';
-import { adminCookie, isCampaignAdmin, logChange, sessionAccess, sessionCookie, transaction } from './campaign-access';
+import { adminCookie, isCampaignAdmin, lock, logChange, sessionAccess, sessionCookie, transaction } from './campaign-access';
 import { db } from './db';
 import { sendMail } from './mail';
 
-export async function adminAccess() {
-  const values = (await cookies()).getAll().filter(cookie => (cookie.name === adminCookie || /^slutupp-manage-[a-f0-9]{16}$/.test(cookie.name)) && /^[\w-]{43}$/.test(cookie.value)).slice(0, 40);
-  if (!values.length) return null;
+async function adminSessions(jar: Awaited<ReturnType<typeof cookies>>) {
+  const values = jar.getAll().filter(cookie => (cookie.name === adminCookie || /^slutupp-manage-[a-f0-9]{16}$/.test(cookie.name)) && /^[\w-]{43}$/.test(cookie.value)).slice(0, 40);
+  if (!values.length) return [];
   const keys = new Map(values.map(cookie => [createHash('sha256').update(cookie.value).digest('hex'), cookie.name]));
   const sessions = await db().campaignCredential.findMany({
     where: { hash: { in: [...keys.keys()] }, purpose: { in: ['session', 'admin-session'] }, expiresAt: { gt: new Date() } },
     select: { email: true, hash: true, purpose: true, campaign: { select: { slug: true } } },
   });
-  return sessions.find(session => isCampaignAdmin(session.email) && keys.get(session.hash) === (session.purpose === 'admin-session' ? adminCookie : sessionCookie(session.campaign.slug))) ?? null;
+  return sessions.flatMap(session => {
+    const name = session.purpose === 'admin-session' ? adminCookie : sessionCookie(session.campaign.slug);
+    return isCampaignAdmin(session.email) && keys.get(session.hash) === name ? [{ ...session, name }] : [];
+  });
+}
+
+export async function adminAccess() {
+  return (await adminSessions(await cookies()))[0] ?? null;
+}
+
+export async function adminLogout() {
+  const jar = await cookies();
+  const sessions = await adminSessions(jar);
+  await db().campaignCredential.deleteMany({ where: { hash: { in: sessions.map(session => session.hash) } } });
+  for (const session of sessions) jar.delete(session.name);
+  jar.delete(adminCookie);
+}
+
+export async function updateAdminCampaign(slug: string, settings: {
+  title: string; organizerName: string; recipient: string; body: string;
+  visibility: 'public' | 'hidden'; status: 'published' | 'closed';
+}, categoryIds: number[]) {
+  const access = await adminAccess();
+  if (!access) return false;
+  return transaction(async tx => {
+    const found = await tx.campaign.findUnique({ where: { slug }, select: { id: true } });
+    if (!found) return false;
+    await lock(tx, found.id);
+    const credential = await tx.campaignCredential.findUnique({ where: { hash: access.hash }, select: { expiresAt: true } });
+    if (!credential || credential.expiresAt <= new Date() || !isCampaignAdmin(access.email)) return false;
+    const campaign = await tx.campaign.findUniqueOrThrow({
+      where: { id: found.id }, select: { title: true, organizerName: true, recipient: true, body: true,
+        visibility: true, status: true, categories: { select: { category: { select: { id: true, name: true } } } } },
+    });
+    if (campaign.status === 'archived' || campaign.status === 'draft') return false;
+    const categories = await tx.category.findMany({ where: { id: { in: categoryIds } }, select: { id: true, name: true } });
+    if (!categories.length || categories.length !== categoryIds.length) return false;
+
+    for (const key of Object.keys(settings) as (keyof typeof settings)[]) {
+      if (campaign[key] !== settings[key]) await logChange(tx, found.id, access.email, key, campaign[key], settings[key]);
+    }
+    const before = campaign.categories.map(item => item.category.name).sort().join(', ');
+    const after = categories.map(item => item.name).sort().join(', ');
+    if (before !== after) {
+      await tx.campaignCategory.deleteMany({ where: { campaignId: found.id } });
+      await tx.campaignCategory.createMany({ data: categories.map(category => ({ campaignId: found.id, categoryId: category.id })) });
+      await logChange(tx, found.id, access.email, 'categories', before, after);
+    }
+    await tx.campaign.update({ where: { id: found.id }, data: {
+      ...settings, ...(campaign.status === settings.status ? {} : { closedAt: settings.status === 'closed' ? new Date() : null }),
+    } });
+    return true;
+  });
 }
 
 export async function archiveCampaign(slug: string, session: string) {

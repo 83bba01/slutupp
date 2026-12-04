@@ -162,6 +162,7 @@ model CampaignChange {
   id         String   @id @default(cuid()) @db.VarChar(30)
   campaignId String   @db.VarChar(30)
   actorEmail String   @db.VarChar(254)
+  actorIsAdmin Boolean @default(false)
   field      String   @db.VarChar(32)
   before     String?  @db.LongText
   after      String?  @db.LongText

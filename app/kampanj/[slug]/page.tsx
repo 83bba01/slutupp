@@ -1,3 +1,4 @@
+import { elapsedTime } from '../../../lib/relative-time';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { db } from '../../../lib/db';
@@ -23,9 +24,12 @@ export default async function CampaignPage({ params, searchParams }: {
     select: { title: true, organizerName: true, recipient: true, locationAddress: true, swishMessage: true,
       history: { where: { field: 'title' }, select: { before: true, after: true, createdAt: true },
         orderBy: { createdAt: 'desc' }, take: 10 },
+      milestones: { select: { threshold: true, reachedAt: true }, orderBy: { threshold: 'desc' } },
       body: true, image: { select: { campaignId: true } }, status: true, confirmedSignatureCount: true },
   });
   if (!campaign || (campaign.status === 'draft' || campaign.status === 'archived')) notFound();
+
+  const now = Date.now();
 
   async function sign(form: FormData) {
     'use server';
@@ -63,6 +67,13 @@ export default async function CampaignPage({ params, searchParams }: {
       {campaign.locationAddress && <p>Plats: {campaign.locationAddress}</p>}
       <p className="campaign-body">{campaign.body}</p>
       <p><strong>{new Intl.NumberFormat('sv-SE').format(campaign.confirmedSignatureCount)}</strong> bekräftade underskrifter</p>
+      {campaign.milestones.length > 0 && <section>
+        <h2>Uppnådda milstolpar</h2>
+        <ul>{campaign.milestones.map(milestone => <li key={milestone.threshold}>
+          {milestone.threshold.toLocaleString('sv-SE')} underskrifter · <time dateTime={milestone.reachedAt.toISOString()}
+            title={milestone.reachedAt.toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm' })}>{elapsedTime(milestone.reachedAt, now)}</time>
+        </li>)}</ul>
+      </section>}
       {campaign.swishMessage && <section>
         <h2>Stöd kampanjen med Swish</h2>
         <a href={'/kampanj/' + slug + '/swish'} className="swish-mobile" aria-label="Öppna Swish">

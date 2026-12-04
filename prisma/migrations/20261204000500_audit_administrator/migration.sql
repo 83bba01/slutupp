@@ -1,0 +1,1 @@
+ALTER TABLE `CampaignChange` ADD COLUMN `actorIsAdmin` BOOLEAN NOT NULL DEFAULT false;

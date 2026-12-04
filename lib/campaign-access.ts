@@ -33,7 +33,7 @@ async function role(store: Store, campaign: CampaignAccess, email: string) {
 
 export const sessionCookie = (slug: string) => 'slutupp-manage-' + digest(slug).slice(0, 16);
 
-async function lock(store: Store, id: string) {
+export async function lock(store: Store, id: string) {
   await store.$queryRaw`SELECT id FROM Campaign WHERE id = ${id} FOR UPDATE`;
 }
 
@@ -52,7 +52,7 @@ export async function sessionAccess(slug: string, token: string, store: Store = 
 }
 
 export async function logChange(store: Store, campaignId: string, actorEmail: string, field: string, before: string | null, after: string | null) {
-  await store.campaignChange.create({ data: { campaignId, actorEmail, field, before, after } });
+  await store.campaignChange.create({ data: { campaignId, actorEmail, actorIsAdmin: isCampaignAdmin(actorEmail), field, before, after } });
 }
 
 async function link(store: Store, campaignId: string, email: string, purpose: Purpose, value?: string) {

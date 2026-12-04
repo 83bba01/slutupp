@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
-  editCampaign, editableFields, removeEditor, requestManagement, requestOwnerAction, revokeSession, saveAdminSwish,
+  isCampaignAdmin, editCampaign, editableFields, removeEditor, requestManagement, requestOwnerAction, revokeSession, saveAdminSwish,
   sessionAccess, sessionCookie, validEmail, type EditFields,
 } from '../../../../lib/campaign-access';
 import { db } from '../../../../lib/db';
@@ -231,7 +231,8 @@ export default async function ManagePage({ params, searchParams }: {
       <h3>Ändringshistorik</h3>
       {history.length ? <ul>{history.slice(0, 50).map(change => {
         const label = labels[change.field] ?? change.field;
-        const meta = change.actorEmail + ' · ' + new Intl.DateTimeFormat('sv-SE', {
+        const actor = change.actorIsAdmin || isCampaignAdmin(change.actorEmail) ? 'Administratören' : change.actorEmail;
+        const meta = actor + ' · ' + new Intl.DateTimeFormat('sv-SE', {
           dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm',
         }).format(change.createdAt);
         return <li key={change.id}>{change.before ? <details>
