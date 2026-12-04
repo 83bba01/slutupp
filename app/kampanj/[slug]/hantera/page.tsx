@@ -179,6 +179,7 @@ export default async function ManagePage({ params, searchParams }: {
       : status === 'signatures-pending' ? 'Din begäran har registrerats. Mejlet till admin kunde inte skickas.'
       : status === 'requested-owner' ? 'En länk skickas om åtgärden är tillgänglig.'
       : status === 'swish-failed' ? 'Swish kunde inte uppdateras. Försök igen.'
+      : status === 'invites-failed' ? 'Kampanjen publicerades. Några redaktörsinbjudningar kunde inte skickas. Skicka dem igen under Kampanjåtkomst.'
       : status === 'failed' ? 'Mejlet kunde inte skickas. Försök igen.' : 'Kontrollera uppgifterna och försök igen.'}</p>}
     <details id="kampanjlankar" open={status === 'links-saved' || status === 'links-invalid'}>
       <summary>Kampanjens länkar</summary>

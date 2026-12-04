@@ -2,7 +2,7 @@ import { campaignLinkFields, campaignLinkLabels } from '../../../lib/campaign-fi
 import { cookies } from 'next/headers';
 import { createHash } from 'node:crypto';
 import { redirect } from 'next/navigation';
-import { createCampaignSession, sessionCookie } from '../../../lib/campaign-access';
+import { createCampaignSession, requestOwnerAction, sessionCookie } from '../../../lib/campaign-access';
 import { confirmCampaignPublication } from '../../../lib/campaigns';
 import { db } from '../../../lib/db';
 
@@ -26,7 +26,7 @@ export default async function ApproveCampaign({ searchParams }: {
           recipient: true,
           body: true,
           locationAddress: true,
-          visibility: true, closedAt: true, swishPhoneNumber: true, image: { select: { campaignId: true } },
+          visibility: true, editors: { select: { email: true } }, closedAt: true, swishPhoneNumber: true, image: { select: { campaignId: true } },
           facebookPageUrl: true, facebookGroupUrl: true, instagramUrl: true, whatsappGroupUrl: true,
           telegramGroupUrl: true, signalGroupUrl: true, websiteUrl: true,
           categories: { select: { category: { select: { name: true } } } },
@@ -48,7 +48,13 @@ export default async function ApproveCampaign({ searchParams }: {
     (await cookies()).set(sessionCookie(slug), session, {
       httpOnly: true, secure: true, sameSite: 'lax', maxAge: 7200, path: '/',
     });
-    redirect(campaignPath + '/hantera');
+    const editors = await db().campaignEditor.findMany({
+      where: { campaign: { slug }, acceptedAt: null },
+      select: { email: true },
+    });
+    const invitations = await Promise.allSettled(editors.map(({ email }) => requestOwnerAction(slug, session, 'invite', email)));
+    const failed = invitations.some(invitation => invitation.status === 'rejected');
+    redirect(campaignPath + '/hantera' + (failed ? '?status=invites-failed' : ''));
   }
 
   return <main>
@@ -68,6 +74,7 @@ export default async function ApproveCampaign({ searchParams }: {
           {campaignLinkFields.map(field => campaign[field] && <div key={field}>
             <dt>{campaignLinkLabels[field][0]}</dt><dd>{campaign[field]}</dd>
           </div>)}
+          {!!campaign.editors.length && <><dt>Redaktörer att bjuda in</dt><dd>{campaign.editors.map(({ email }) => email).join(', ')}</dd></>}
           <dt>Synlighet</dt><dd>{campaign.visibility === 'public' ? 'Publik' : 'Endast med länk'}</dd>
         </dl>
         <h3>Kampanjtext</h3>

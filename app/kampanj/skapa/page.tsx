@@ -1,3 +1,4 @@
+import { validEmail } from '../../../lib/campaign-access';
 import { CampaignAddress } from '../../../components/campaign-map';
 import { campaignLinkFields, campaignLinkLabels, readCampaignLinks } from '../../../lib/campaign-fields';
 import { prepareCampaignImage } from '../../../lib/campaign-image';
@@ -28,10 +29,11 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
     const swish = value('swishPhoneNumber');
     const swishPhoneNumber = swish ? normalizeSwishNumber(swish) : null;
     const upload = form.get('image');
+    const editorEmails = [...new Set(value('editorEmails').toLowerCase().split(/[\s,]+/).filter(Boolean))].filter(editor => editor !== email);
     const categoryIds = [...new Set(form.getAll('categories').map(Number))];
     if (!title || title.length > 191 || !organizerName || organizerName.length > 191 ||
       !recipient || recipient.length > 191 || !body || body.length > 10000 ||
-      email.length > 254 || !/^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(email) ||
+      !validEmail(email) || editorEmails.length > 10 || !editorEmails.every(validEmail) ||
       locationAddress.length > 512 || !links || (swish && !swishPhoneNumber) ||
       !categoryIds.length || !categoryIds.every(id => Number.isSafeInteger(id) && id > 0)) {
       redirect('/kampanj/skapa?status=invalid');
@@ -40,7 +42,7 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
     if (image === null) redirect('/kampanj/skapa?status=image-invalid');
     try {
       await requestCampaignPublication({
-        title, organizerName, recipient, body, categoryIds, ...links, image,
+        title, organizerName, recipient, body, categoryIds, ...links, image, editorEmails,
         initialStatus: form.get('status') === 'closed' ? 'closed' : 'published',
         visibility: form.get('visibility') === 'hidden' ? 'hidden' : 'public',
         locationAddress: locationAddress || undefined, swishPhoneNumber: swishPhoneNumber ?? undefined,
@@ -76,6 +78,13 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
         {campaignLinkFields.map(field => <label key={field}>{campaignLinkLabels[field][0]}
           <input name={field} type="url" maxLength={2048} placeholder="https://" />
         </label>)}
+      </details>
+      <details>
+        <summary>Kampanjåtkomst</summary>
+        <label>Redaktörernas e-postadresser (frivilligt)
+          <textarea name="editorEmails" maxLength={2550} rows={3} />
+        </label>
+        <small>Ange upp till tio adresser, åtskilda med kommatecken eller radbrytningar. Inbjudningarna skickas när du har godkänt kampanjen.</small>
       </details>
       <button type="submit">Skicka godkännandemejl</button>
     </form>
