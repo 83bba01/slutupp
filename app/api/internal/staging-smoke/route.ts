@@ -1,3 +1,5 @@
+import { GET as campaignSignaturePdf } from '../../../kampanj/[slug]/hantera/underskrifter/[id]/route';
+import { signatureRequestPdf } from '../../../../lib/signature-request-pdf';
 import { contactCampaign } from '../../../../lib/campaign-contact';
 import { createCommentReport } from '../../../../lib/comment-reports';
 import { readFile } from 'node:fs/promises';
@@ -165,6 +167,23 @@ export async function POST(request: Request) {
     if (await requestSignatures(campaign.slug, publicationSession, 'Smoke test handover', async () => {}) === 'denied' ||
         !await db().signatureRequest.findFirst({ where: { campaignId: campaign.id, email: ownerEmail }, select: { id: true } })) {
       throw new Error('Signature request was not stored');
+    }
+
+    const printout = await db().signatureRequest.findFirstOrThrow({
+      where: { campaignId: campaign.id, email: ownerEmail },
+    });
+    await db().signatureRequest.update({ where: { id: printout.id }, data: { releasedAt: new Date() } });
+    const pdfRequest = new Request('https://tstv2.slutupp.se/kampanj/' + campaign.slug +
+      '/hantera/underskrifter/' + printout.id + '?download=1');
+    const anonymousPdf = await campaignSignaturePdf(pdfRequest, {
+      params: Promise.resolve({ slug: campaign.slug, id: printout.id }),
+    });
+    if (anonymousPdf.status !== 404) throw new Error('A released signature PDF must require access');
+    const pdf = await signatureRequestPdf(pdfRequest, printout.requestedAt, campaign);
+    if (!pdf.headers.get('cache-control')?.includes('no-store') ||
+        !pdf.headers.get('content-disposition')?.startsWith('attachment') ||
+        Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString() !== '%PDF-') {
+      throw new Error('Signature PDF generation or download headers failed');
     }
 
     const reason = 'Test report';

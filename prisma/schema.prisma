@@ -190,6 +190,9 @@ model SignatureRequest {
   message     String    @db.Text
   requestedAt DateTime @default(now())
   notifiedAt  DateTime?
+  releasedAt                   DateTime?
+  releaseNotificationStartedAt DateTime?
+  releaseNotifiedAt            DateTime?
   campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   @@index([requestedAt])

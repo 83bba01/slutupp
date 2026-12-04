@@ -152,7 +152,7 @@ export default async function ManagePage({ params, searchParams }: {
     </form>
   </main>;
 
-  const [campaign, categories, history] = await Promise.all([
+  const [campaign, categories, history, releasedRequests] = await Promise.all([
     db().campaign.findUniqueOrThrow({
       where: { id: access.campaign.id },
       select: {
@@ -163,6 +163,11 @@ export default async function ManagePage({ params, searchParams }: {
     }),
     db().category.findMany({ orderBy: { name: 'asc' } }),
     db().campaignChange.findMany({ where: { campaignId: access.campaign.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (historyPage - 1) * 50, take: 51 }),
+    db().signatureRequest.findMany({
+      where: { campaignId: access.campaign.id, releasedAt: { not: null } },
+      orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, requestedAt: true },
+    }),
   ]);
   const owner = access.role === 'owner';
   const canManageAccess = owner || access.isAdmin;
@@ -226,7 +231,19 @@ export default async function ManagePage({ params, searchParams }: {
       </form>
     </section>
     <section id="begar-utskrift">
-      <h2>Begär utskrift av underskrifter</h2>
+      <h2>Utskrifter av underskrifter</h2>
+      {releasedRequests.length > 0 && <ul>
+        {releasedRequests.map(record => {
+          const pdf = path + '/underskrifter/' + record.id;
+          return <li key={record.id}>
+            <p>Bekräftade underskrifter till och med {record.requestedAt.toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm' })}</p>
+            <div className="share-actions">
+              <a href={pdf} target="_blank" rel="noopener noreferrer">Skriv ut</a>
+              <a href={pdf + '?download=1'}>Ladda ner PDF</a>
+            </div>
+          </li>;
+        })}
+      </ul>}
       <p>Begär en PDF med kampanjens bekräftade underskrifter inför överlämningen. SlutUpp kontaktar dig via mejl.</p>
       <form action={requestExport}>
         <label>Skriv kort om när, hur och till vem överlämningen ska ske.
