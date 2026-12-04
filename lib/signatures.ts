@@ -30,9 +30,10 @@ export async function requestSignature(
   const now = Date.now();
   const verification = { verificationTokenHash, verificationExpiresAt: new Date(now + expiryMs) };
   const key = { campaignId: campaign.id, email: fields.email };
+  const data = { ...fields, ...verification, commentVisible: !!fields.comment?.trim() };
 
   try {
-    await db().signature.create({ data: { ...fields, ...verification, campaignId: campaign.id } });
+    await db().signature.create({ data: { ...data, campaignId: campaign.id } });
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
     const updated = await db().signature.updateMany({
@@ -43,7 +44,7 @@ export async function requestSignature(
           { verificationExpiresAt: { lte: new Date(now + expiryMs - resendDelayMs) } },
         ],
       },
-      data: { ...fields, ...verification },
+      data,
     });
     if (!updated.count) return;
   }

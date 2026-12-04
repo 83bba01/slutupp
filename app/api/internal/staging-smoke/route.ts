@@ -1,3 +1,4 @@
+import { createCommentReport } from '../../../../lib/comment-reports';
 import { readFile } from 'node:fs/promises';
 import nodemailer from 'nodemailer';
 import { confirmCampaignPublication, matchesKey, publishCampaign, requestCampaignPublication } from '../../../../lib/campaigns';
@@ -135,13 +136,25 @@ export async function POST(request: Request) {
       throw new Error('Signature request was not stored');
     }
 
+    const reason = 'Test report';
+    if (!signature.commentVisible ||
+        !await createCommentReport(campaign.slug, signature.id, reason) ||
+        !await createCommentReport(campaign.slug, signature.id, reason) ||
+        await db().commentReport.count({ where: { signatureId: signature.id } }) !== 1) {
+      throw new Error('Public comment report or duplicate protection failed');
+    }
+    await db().signature.update({ where: { id: signature.id }, data: { commentVisible: false } });
+    if (await createCommentReport(campaign.slug, signature.id, 'Hidden comment')) {
+      throw new Error('A hidden comment accepted a report');
+    }
+
     if (!await archiveCampaign(campaign.slug, publicationSession) ||
         await sessionAccess(campaign.slug, publicationSession) ||
         await confirmSignature(token) !== 'invalid') {
       throw new Error('Archived campaign still grants access');
     }
 
-    return Response.json({ campaign: 'email-confirmed', access: 'verified', archive: 'verified', mail: 'captured', before: 0, after: 1 });
+    return Response.json({ campaign: 'email-confirmed', access: 'verified', archive: 'verified', reports: 'verified', mail: 'captured', before: 0, after: 1 });
   } finally {
     await db().$transaction([
       db().signature.deleteMany({ where: { campaignId: campaign.id } }),

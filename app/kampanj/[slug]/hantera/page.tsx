@@ -165,11 +165,16 @@ export default async function ManagePage({ params, searchParams }: {
     {access.role !== 'admin' && <section>
       <h2>Redigera kampanj</h2>
       <form action={save}>
-        {editableFields.map(field => <label key={field}>{labels[field]}
+        {editableFields.filter(field => !field.endsWith('Url')).map(field => <label key={field}>{labels[field]}
           {field === 'body' ? <textarea name={field} defaultValue={campaign[field] ?? ''} maxLength={10000} required />
-            : <input name={field} defaultValue={campaign[field] ?? ''} type={field.endsWith('Url') ? 'url' : 'text'}
+            : <input name={field} defaultValue={campaign[field] ?? ''} type="text"
               required={['title', 'organizerName', 'recipient'].includes(field)} />}
         </label>)}
+        <fieldset><legend>Kampanjens länkar</legend>
+          {editableFields.filter(field => field.endsWith('Url')).map(field => <label key={field}>{labels[field]}
+            <input name={field} type="url" maxLength={2048} defaultValue={campaign[field] ?? ''} placeholder="https://" />
+          </label>)}
+        </fieldset>
         <fieldset><legend>Kategorier</legend>{categories.map(category => <label key={category.id}>
           <input type="checkbox" name="categories" value={category.id}
             defaultChecked={campaign.categories.some(link => link.categoryId === category.id)} /> {category.name}

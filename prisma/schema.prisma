@@ -91,6 +91,8 @@ model Signature {
   postalCode               String          @db.VarChar(20)
   countryCode              String?         @db.Char(2)
   comment                  String?         @db.Text
+  commentVisible           Boolean         @default(false)
+  reports                  CommentReport[]
   emailUpdatesOptIn        Boolean
   status                   SignatureStatus @default(pending)
   createdAt                DateTime        @default(now())
@@ -101,6 +103,8 @@ model Signature {
 
   @@unique([campaignId, email])
   @@index([campaignId, status, id])
+  @@index([campaignId, status, createdAt, id], map: "signature_recent_idx")
+  @@index([campaignId, status, commentVisible, createdAt, id], map: "signature_comments_idx")
 }
 
 model Category {
@@ -189,4 +193,18 @@ model SignatureRequest {
 
   @@index([requestedAt])
   @@index([campaignId, email, requestedAt])
+}
+
+model CommentReport {
+  id          String    @id @default(cuid()) @db.VarChar(30)
+  signatureId String    @db.VarChar(30)
+  signature   Signature @relation(fields: [signatureId], references: [id], onDelete: Cascade)
+  reason      String    @db.Text
+  status      String    @default("pending") @db.VarChar(16)
+  createdAt   DateTime  @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  String?   @db.VarChar(254)
+
+  @@index([status, createdAt])
+  @@index([signatureId, status])
 }

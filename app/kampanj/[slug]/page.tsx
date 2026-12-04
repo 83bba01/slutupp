@@ -1,3 +1,5 @@
+import { CommentReport } from '../../../components/comment-report';
+import { createCommentReport, reportAction, verifyReportCaptcha } from '../../../lib/comment-reports';
 import { elapsedTime } from '../../../lib/relative-time';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -15,13 +17,18 @@ const messages: Record<string, string> = {
 
 export default async function CampaignPage({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; kommentarer?: string }>;
 }) {
   const { slug } = await params;
-  const { status } = await searchParams;
+  const { status, kommentarer } = await searchParams;
+  const requestedPage = Number(kommentarer ?? '1');
+  const commentPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 10000 ? requestedPage : 1;
+  const campaignPath = '/kampanj/' + encodeURIComponent(slug);
   const campaign = await db().campaign.findUnique({
     where: { slug },
-    select: { title: true, organizerName: true, recipient: true, locationAddress: true, swishMessage: true,
+    select: { id: true, title: true, facebookPageUrl: true, facebookGroupUrl: true, instagramUrl: true,
+      whatsappGroupUrl: true, telegramGroupUrl: true, signalGroupUrl: true, websiteUrl: true,
+      organizerName: true, recipient: true, locationAddress: true, swishMessage: true,
       history: { where: { field: 'title' }, select: { before: true, after: true, createdAt: true },
         orderBy: { createdAt: 'desc' }, take: 10 },
       milestones: { select: { threshold: true, reachedAt: true }, orderBy: { threshold: 'desc' } },
@@ -29,7 +36,37 @@ export default async function CampaignPage({ params, searchParams }: {
   });
   if (!campaign || (campaign.status === 'draft' || campaign.status === 'archived')) notFound();
 
+  const [recent, comments] = await Promise.all([
+    db().signature.findMany({
+      where: { campaignId: campaign.id, status: 'confirmed', confirmedAt: { not: null } },
+      select: { id: true, firstName: true, lastName: true, createdAt: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 10,
+    }),
+    db().signature.findMany({
+      where: { campaignId: campaign.id, status: 'confirmed', commentVisible: true, comment: { not: null } },
+      select: { id: true, firstName: true, comment: true, createdAt: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (commentPage - 1) * 12, take: 13,
+    }),
+  ]);
+  const links = [
+    ['Facebook-sida', campaign.facebookPageUrl], ['Facebook-grupp', campaign.facebookGroupUrl],
+    ['Instagram', campaign.instagramUrl], ['WhatsApp', campaign.whatsappGroupUrl], ['Telegram', campaign.telegramGroupUrl],
+    ['Signal', campaign.signalGroupUrl], ['Hemsida', campaign.websiteUrl],
+  ].flatMap(([label, url]) => {
+    if (!url) return [];
+    try { return new URL(url).protocol === 'https:' ? [{ label, url }] : []; } catch { return []; }
+  });
   const now = Date.now();
+
+  async function report(id: string, reason: string, token: string) {
+    'use server';
+    if (typeof id !== 'string' || typeof reason !== 'string' || typeof token !== 'string' ||
+      id.length > 30 || !reason.trim() || reason.length > 1000) return 'invalid' as const;
+    if (!await verifyReportCaptcha(token)) return 'captcha' as const;
+    try {
+      return await createCommentReport(slug, id, reason.trim()) ? 'sent' as const : 'unavailable' as const;
+    } catch { return 'unavailable' as const; }
+  }
 
   async function sign(form: FormData) {
     'use server';
@@ -81,6 +118,10 @@ export default async function CampaignPage({ params, searchParams }: {
         </a>
         <img className="swish-desktop" width={160} height={160} alt="Skanna QR-koden med Swish" src={'/kampanj/' + slug + '/swish-qr'} />
       </section>}
+      {links.length > 0 && <nav aria-label="Kampanjens länkar">
+        <h2>Kampanjens länkar</h2>
+        <ul>{links.map(link => <li key={link.label}><a href={link.url} rel="noopener noreferrer" target="_blank">{link.label}</a></li>)}</ul>
+      </nav>}
       {campaign.history.length > 0 && <details><summary>Tidigare rubriker</summary>
         <ul>{campaign.history.map((change, index) => <li key={index}>{change.before} → {change.after}</li>)}</ul>
       </details>}
@@ -88,6 +129,7 @@ export default async function CampaignPage({ params, searchParams }: {
     </article>
     {campaign.status === 'published' && <section>
       <h2>Skriv under</h2>
+      <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
       {status && messages[status] && <p role="status">{messages[status]}</p>}
       <form action={sign}>
         <label>Förnamn<input name="firstName" autoComplete="given-name" maxLength={100} required /></label>
@@ -108,6 +150,25 @@ export default async function CampaignPage({ params, searchParams }: {
         <button type="submit">SKRIV UNDER</button>
         <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>
       </form>
+    </section>}
+    {recent.length > 0 && <section>
+      <h2>Senaste underskrifterna</h2>
+      <ul>{recent.map(signature => <li key={signature.id}>
+        {signature.firstName} {Array.from(signature.lastName.trim())[0]?.toLocaleUpperCase('sv-SE')}.
+        {' · '}<time dateTime={signature.createdAt.toISOString()}>{elapsedTime(signature.createdAt, now)}</time>
+      </li>)}</ul>
+    </section>}
+    {(comments.length > 0 || commentPage > 1) && <section id="kommentarer">
+      <h2>Kommentarer</h2>
+      {comments.slice(0, 12).map(comment => <article className="campaign-comment" key={comment.id}>
+        <header><strong>{comment.firstName}</strong>{' · '}<time dateTime={comment.createdAt.toISOString()}>
+          {comment.createdAt.toLocaleDateString('sv-SE', { dateStyle: 'long', timeZone: 'Europe/Stockholm' })}
+        </time></header>
+        <p className="campaign-body">{comment.comment}</p>
+        <CommentReport id={comment.id} siteKey={process.env.RECAPTCHA_SECRET_KEY ? process.env.RECAPTCHA_SITE_KEY ?? '' : ''} action={reportAction} report={report} />
+      </article>)}
+      {commentPage > 1 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage - 1) + '#kommentarer'}>Nyare kommentarer</Link></p>}
+      {comments.length > 12 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage + 1) + '#kommentarer'}>Äldre kommentarer</Link></p>}
     </section>}
   </main>;
 }

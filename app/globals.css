@@ -34,3 +34,6 @@ fieldset label { font-weight: 400; }
   .campaign-sharing { color: black; box-shadow: none; }
 }
 .admin-nav { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem auto; padding: 0 1.25rem; max-width: 42rem; }
+.campaign-comment { margin: 0 0 .75rem; padding: 1rem; border: 1px solid #dfe7df; }
+.comment-report-button { color: #14583e; background: transparent; padding-left: 0; text-decoration: underline; }
+button:disabled { opacity: .6; cursor: not-allowed; }
