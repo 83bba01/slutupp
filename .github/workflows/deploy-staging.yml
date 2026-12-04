@@ -78,7 +78,7 @@ jobs:
           " < "$RUNNER_TEMP/slutupp.tar.gz"
           for attempt in {1..12}; do
             if curl -fsS --max-time 10 https://tstv2.slutupp.se/api/health/database | grep -Fx '{"database":"ok"}' >/dev/null; then
-              result=$(curl -fsS --max-time 40 --request POST -H "Authorization: $smoke_key" https://tstv2.slutupp.se/api/internal/staging-smoke) || break
+              result=$(curl -sS --max-time 40 --request POST -H "Authorization: $smoke_key" https://tstv2.slutupp.se/api/internal/staging-smoke) || break
               if [[ "$result" == '{"campaign":"email-confirmed","access":"verified","archive":"verified","reports":"verified","contact":"verified","mail":"captured","before":0,"after":1}' ]] &&
                  curl -fsSI --max-time 10 https://tstv2.slutupp.se/kampanjer | grep -i '^x-robots-tag: noindex' >/dev/null &&
                  curl -fsS --max-time 10 https://tstv2.slutupp.se/kampanj/testkampanj | grep -F 'SlutUpps testkampanj' >/dev/null; then
@@ -92,5 +92,9 @@ jobs:
           done
           ssh "${ssh_options[@]}" "$target" 'cd "$HOME/apps/slutupp/tstv2.slutupp.se" && mv tmp/app.js.previous app.js && touch tmp/restart.txt'
           ssh "${ssh_options[@]}" "$target" "rm -f apps/slutupp/tstv2.slutupp.se/releases/$release/.smoke-key"
+          case "${result:-}" in
+            '{"pdf":"render-failed"}'|'{"pdf":"worker-timeout"}') printf '%s\n' "$result" ;;
+          esac
+          ssh "${ssh_options[@]}" "$target" "cd apps/slutupp/tstv2.slutupp.se && if test -f releases/$release/.pdf-worker-status; then tail -n 10 releases/$release/.pdf-worker-status; fi"
           echo 'HTTPS verification failed. Restored previous startup file.'
           exit 1

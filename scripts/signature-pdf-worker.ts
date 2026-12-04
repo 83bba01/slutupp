@@ -48,7 +48,8 @@ async function generateNext() {
       where: { id: job.id, campaign: { status: { not: 'archived' } } },
       data: { pdfReadyAt: now, releasedAt: job.releasedAt ?? now },
     });
-  } catch {
+  } catch (error) {
+    console.error('PDF worker render failed', error instanceof Error ? error.name : 'unknown');
     await db().signatureRequest.updateMany({ where: { id: job.id, pdfReadyAt: null }, data: { pdfFailedAt: new Date() } });
   }
 }

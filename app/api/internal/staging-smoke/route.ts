@@ -185,7 +185,7 @@ export async function POST(request: Request) {
       await delay(700);
       job = await db().signatureRequest.findUniqueOrThrow({ where: { id: printout.id } });
     }
-    if (!job.pdfReadyAt || !job.releasedAt) throw new Error('Background worker did not release the requested PDF');
+    if (!job.pdfReadyAt || !job.releasedAt) return Response.json({ pdf: job.pdfFailedAt ? 'render-failed' : 'worker-timeout' }, { status: 500 });
     const pdfRequest = new Request('https://tstv2.slutupp.se/kampanj/' + campaign.slug +
       '/hantera/underskrifter/' + printout.id + '?download=1');
     const anonymousPdf = await campaignSignaturePdf(pdfRequest, {
