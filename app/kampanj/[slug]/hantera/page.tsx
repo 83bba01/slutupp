@@ -81,9 +81,9 @@ export default async function ManagePage({ params, searchParams }: {
       if (!value) return true;
       try { return value.length <= 2048 && new URL(value).protocol === 'https:'; } catch { return false; }
     };
-    if (!Object.values(links).every(validLink)) redirect(path + '?status=invalid#kampanjlankar');
+    if (!Object.values(links).every(validLink)) redirect(path + '?status=links-invalid#kampanjlankar');
     const saved = await saveCampaignLinks(slug, await readSession(slug), links);
-    redirect(path + (saved ? '?status=saved' : '?status=invalid') + '#kampanjlankar');
+    redirect(path + (saved ? '?status=links-saved' : '?status=links-invalid') + '#kampanjlankar');
   }
 
   async function changeAccess(form: FormData) {
@@ -178,7 +178,7 @@ export default async function ManagePage({ params, searchParams }: {
     <h1>Hantera {campaign.title}</h1>
     <p><Link href={'/kampanj/' + slug}>Öppna kampanjen</Link></p>
     <form action={logout}><button>Logga ut</button></form>
-    {status && <p role="status">{status === 'saved' ? 'Ändringarna är sparade.'
+    {status && status !== 'links-saved' && status !== 'links-invalid' && <p role="status">{status === 'saved' ? 'Ändringarna är sparade.'
       : status === 'archive-confirm' ? 'Skriv RADERA för att bekräfta.'
       : status === 'image-invalid' ? 'Välj en giltig JPEG-, PNG- eller WebP-bild på högst 4 MB.'
       : status === 'signatures-sent' ? 'Din begäran har registrerats och admin har aviserats.'
@@ -186,15 +186,17 @@ export default async function ManagePage({ params, searchParams }: {
       : status === 'requested-owner' ? 'En länk skickas om åtgärden är tillgänglig.'
       : status === 'swish-failed' ? 'Swish kunde inte uppdateras. Försök igen.'
       : status === 'failed' ? 'Mejlet kunde inte skickas. Försök igen.' : 'Kontrollera uppgifterna och försök igen.'}</p>}
-    <section id="kampanjlankar">
-      <h2>Kampanjens länkar</h2>
+    <details id="kampanjlankar" open={status === 'links-saved' || status === 'links-invalid'}>
+      <summary>Kampanjens länkar</summary>
+      {status === 'links-saved' && <p role="status">Länkarna har sparats.</p>}
+      {status === 'links-invalid' && <p role="alert">Kontrollera att länkarna börjar med https:// och försök igen.</p>}
       <form action={saveLinks}>
         {campaignLinkFields.map(field => <label key={field}>{labels[field]}
           <input name={field} type="url" maxLength={2048} defaultValue={campaign[field] ?? ''} placeholder="https://" />
         </label>)}
         <button>Spara länkar</button>
       </form>
-    </section>
+    </details>
     {access.role === 'admin' ? <section id="kampanjtext">
       <h2>Kampanjtext</h2>
       <form action={saveText}>
