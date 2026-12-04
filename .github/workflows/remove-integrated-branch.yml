@@ -1,0 +1,23 @@
+name: Remove integrated campaign branch
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/remove-integrated-branch.yml]
+permissions:
+  contents: write
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: |
+          set -euo pipefail
+          expected=ba0bf31e99e1d1e2d72cd0aef22b46dd2a6dabed
+          git merge-base --is-ancestor "$expected" HEAD
+          ref=refs/heads/campaign-management
+          found=$(git ls-remote origin "$ref" | cut -f1)
+          if [[ -z "$found" ]]; then exit 0; fi
+          test "$found" = "$expected"
+          git push --force-with-lease="$ref:$expected" origin ":$ref"
