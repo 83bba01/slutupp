@@ -32,22 +32,28 @@ export function CampaignSharing({ url, qr, title }: { url: string; qr: string; t
     <p className="print-campaign-title">{title}</p>
     <div className="share-link">
       <input aria-label="Kortlänk till kampanjen" readOnly value={url} onFocus={event => event.currentTarget.select()} />
-      <button type="button" onClick={async () => {
+      <button type="button" aria-label="Kopiera länk" onClick={async () => {
         try {
           await navigator.clipboard.writeText(url);
           setFeedback('Länken är kopierad.');
         } catch { setFeedback('Markera och kopiera länken i fältet.'); }
-      }}>Kopiera länk</button>
+      }}>
+        <ShareIcon name="copy" /><span className="share-action-label">Kopiera länk</span>
+      </button>
     </div>
     {feedback && <p role="status">{feedback}</p>}
     <div className="share-actions">
-      {links.map(([icon, label, href]) => <a key={icon} href={href} target={icon === 'email' ? undefined : '_blank'} rel="noopener noreferrer">
-        <ShareIcon name={icon} />{label}
+      {links.map(([icon, label, href]) => <a key={icon} href={href} target={icon === 'email' ? undefined : '_blank'} rel="noopener noreferrer" aria-label={label}>
+        <ShareIcon name={icon} /><span className="share-action-label">{label}</span>
       </a>)}
-      <button type="button" onClick={() => window.print()}><ShareIcon name="print" />Skriv ut</button>
+      <button type="button" aria-label="Skriv ut" onClick={() => window.print()}>
+        <ShareIcon name="print" /><span className="share-action-label">Skriv ut</span>
+      </button>
     </div>
     <p className="share-qr"><img src={qr} width={100} height={100} alt="QR-kod till kampanjen" />
-      <a href={qr} download="slutupp-kampanj-qr.png">Ladda ner QR-koden</a>
+      <a href={qr} download="slutupp-kampanj-qr.png" aria-label="Ladda ner QR-koden">
+        <ShareIcon name="download" /><span className="share-action-label">Ladda ner QR-koden</span>
+      </a>
     </p>
   </section>;
 }

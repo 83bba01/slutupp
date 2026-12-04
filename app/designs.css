@@ -245,3 +245,18 @@ details[open] > summary { margin-bottom: .65rem; }
   #skriv-under:not(:target):not([data-sign-status]) { display: none; }
   #skriv-under { scroll-margin-block-start: 1rem; }
 }
+
+@media screen and (max-width: 51.999rem) {
+  .campaign-sharing .share-action-label { display: none; }
+  .campaign-sharing .share-link { flex-wrap: nowrap; }
+  .campaign-sharing .share-link input { min-width: 0; }
+  .campaign-sharing .share-actions { gap: .35rem; }
+  .campaign-sharing :is(.share-actions a, .share-actions button, .share-link button, .share-qr a) {
+    display: inline-grid; place-items: center; flex: none;
+    width: 2.75rem; height: 2.75rem; padding: 0;
+  }
+  .campaign-sharing .share-qr img { width: 3rem; height: 3rem; }
+}
+@media screen and (min-width: 52rem), print {
+  .campaign-sharing :is(.share-link button, .share-qr a) .share-icon { display: none; }
+}
