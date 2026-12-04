@@ -1,23 +1,47 @@
 import Link from 'next/link';
+import { DesignPicker } from './design-picker';
 
-const homeLinks = [
-  { href: '/kampanjer', label: 'Lista kampanjer' },
-  { href: '/kampanj/testkampanj', label: 'Öppna testkampanjen' },
-  { href: '/kampanj/skapa', label: 'Skapa en testkampanj' },
-  { href: '/admin', label: 'Admin dashboard' },
+const live = 'https://www.slutupp.se';
+const footerLinks = [
+  ['Kontakt', '/contact/'], ['Om oss', '/om-oss/'], ['Integritetspolicy', '/integritetspolicy/'],
+  ['Användarvillkor', '/anvandarvillkor/'], ['Tips & Trix', '/articles/'], ['Vad är en namninsamling online?', '/namninsamling/'],
 ];
 
-export function DesktopNavigation() {
+export function SiteNavigation({ staging }: { staging: boolean }) {
   return <header className="site-header">
     <nav aria-label="Huvudmeny" className="site-nav">
       <Link href="/" className="site-brand">SlutUpp</Link>
-      {homeLinks.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
+      <Link href="/kampanjer">Namninsamlingar</Link>
+      <a href={live + '/articles/'}>Tips &amp; Trix</a>
+      {staging && <Link href="/kampanj/parker-for-alla-test">Testkampanj</Link>}
+      {staging && <DesignPicker />}
+      <Link href="/kampanj/skapa" className="site-cta">Skapa namninsamling</Link>
     </nav>
   </header>;
 }
 
+export function SiteFooter() {
+  return <footer className="site-footer">
+    <div className="footer-inner">
+      <div>
+        <Link href="/" className="site-brand">SlutUpp</Link>
+        <p>SlutUpp är en demokratisk plattform där du kan starta en namninsamling, samla stöd för en fråga eller skriva under en kampanj du vill stödja.</p>
+        <p><a href="https://www.facebook.com/profile.php?id=61584201713613">SlutUpp på Facebook</a></p>
+        <small>© {new Date().getFullYear()} SlutUpp</small>
+      </div>
+      <nav aria-label="Sidfotslänkar">
+        {footerLinks.map(([label, path]) => <a key={path} href={live + path}>{label}</a>)}
+      </nav>
+    </div>
+  </footer>;
+}
+
 export function HomeLinks() {
   return <div className="home-links">
-    {homeLinks.map(({ href, label }) => <p key={href}><Link href={href}>{label}</Link></p>)}
+    <p><Link href="/kampanjer">Utforska namninsamlingarna</Link></p>
+    {process.env.SLUTUPP_STAGING === '1' && <>
+      <p><Link href="/kampanj/parker-for-alla-test">Öppna testkampanjen med 30 000 underskrifter</Link></p>
+      <p><Link href="/admin">Admin dashboard</Link></p>
+    </>}
   </div>;
 }

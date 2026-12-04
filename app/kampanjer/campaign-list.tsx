@@ -34,11 +34,11 @@ export default async function CampaignList({ searchParams, category = '' }: {
     pathname: selected ? '/kampanjer/' + selected : '/kampanjer', query: { ...(q ? { q } : {}), ...(page > 1 ? { sida: page } : {}) },
   });
 
-  return <main>
-    <h1>{selectedCategory?.name ?? 'Kampanjer'}</h1>
+  return <main className="campaign-list-page">
+    <h1>{selectedCategory?.name ?? 'Namninsamlingar'}</h1>
     {status === 'archived' && <p role="status">Kampanjen har arkiverats.</p>}
     <p><Link href="/kampanj/skapa">Skapa kampanj</Link></p>
-    <form action={listUrl(1).pathname}>
+    <form className="campaign-search" action={listUrl(1).pathname}>
       <label>Sök kampanjer<input type="search" name="q" defaultValue={q} maxLength={100} placeholder="Rubrik eller kortkod" /></label>
       <button>Sök</button>
     </form>
@@ -57,7 +57,7 @@ export default async function CampaignList({ searchParams, category = '' }: {
             <img className="campaign-list-image" src={path + '/bild'} alt="" loading="lazy" />
           </Link>}
           <h2><Link href={path}>{campaign.title}</Link></h2>
-          <p>Skapad av {campaign.organizerName}</p>
+          <p className="campaign-byline">Av {campaign.organizerName}</p>
           <p><strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> {campaign.confirmedSignatureCount === 1 ? 'underskrift' : 'underskrifter'}{campaign.status === 'closed' && ' · Stängd'}</p>
           {campaign.categories.length > 0 && <ul className="campaign-category-links" aria-label="Kategorier">
             {campaign.categories.map(({ category }) => <li key={category.slug}><Link href={listUrl(1, category.slug)}>{category.name}</Link></li>)}

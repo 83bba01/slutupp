@@ -1,3 +1,4 @@
+import { processCampaignUpdateMail } from '../lib/campaign-update-mail';
 import { createHash } from 'node:crypto';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { setPriority } from 'node:os';
@@ -73,6 +74,7 @@ async function run() {
             orderBy: { pdfReadyAt: 'asc' }, select: { id: true },
           });
           if (job) await notifySignaturePdfReady(job.id);
+          await processCampaignUpdateMail();
         } finally {
           await lockConnection.$queryRaw`SELECT RELEASE_LOCK(${lockName})`;
         }

@@ -1,3 +1,5 @@
+import { seedStagingCampaign } from '../../../../lib/staging-demo-campaign';
+import { saveCampaignUpdate, unsubscribeCampaignUpdates } from '../../../../lib/campaign-updates';
 import { GET as campaignSignaturePdf } from '../../../kampanj/[slug]/hantera/underskrifter/[id]/route';
 import { pdfDirectory, storedSignaturePdf } from '../../../../lib/signature-pdf-files';
 import { rm } from 'node:fs/promises';
@@ -22,6 +24,9 @@ export async function POST(request: Request) {
   }
 
   const category = await db().category.findUniqueOrThrow({ where: { slug: 'demokrati' } });
+  if (new URL(request.url).searchParams.get('fixture') === '1') {
+    return Response.json({ signatures: await seedStagingCampaign(category.id) });
+  }
   const input = {
     title: 'SlutUpps testkampanj',
     organizerName: 'SlutUpp',
@@ -168,13 +173,23 @@ export async function POST(request: Request) {
       throw new Error('Campaign image was not stored');
     }
 
-    if (await requestSignatures(campaign.slug, publicationSession, 'Smoke test handover', async () => {}) === 'denied' ||
-        !await db().signatureRequest.findFirst({ where: { campaignId: campaign.id, email: ownerEmail }, select: { id: true } })) {
-      throw new Error('Signature request was not stored');
+    if (await requestSignatures(campaign.slug, publicationSession, 'Smoke test handover', async () => {}) !== 'limited') {
+      throw new Error('Signature request limit must be shared by all managers of the campaign');
+    }
+
+    await db().signature.update({ where: { id: signature.id }, data: { emailUpdatesOptIn: true } });
+    if (await saveCampaignUpdate(campaign.slug, publicationSession, { title: 'Update', body: 'Original text', mail: true }) !== 'queued' ||
+        await saveCampaignUpdate(campaign.slug, publicationSession, { title: 'Too early', body: 'Second update', mail: true }) !== 'limited') {
+      throw new Error('Campaign update limit or initial mail queue failed');
+    }
+    const update = await db().campaignUpdate.findFirstOrThrow({ where: { campaignId: campaign.id } });
+    if (await saveCampaignUpdate(campaign.slug, publicationSession, { id: update.id, title: 'Edited', body: 'Edited text', mail: false }) !== 'saved' ||
+        await db().campaignUpdate.count({ where: { campaignId: campaign.id, mailRequested: true } }) !== 1) {
+      throw new Error('Editing must preserve the original mail queue');
     }
 
     const printout = await db().signatureRequest.findFirstOrThrow({
-      where: { campaignId: campaign.id, email: ownerEmail },
+      where: { campaignId: campaign.id, email: editorEmail },
     });
     pdfId = printout.id;
     await db().signatureRequest.update({ where: { id: printout.id }, data: {
@@ -197,6 +212,16 @@ export async function POST(request: Request) {
         !pdf.headers.get('content-disposition')?.startsWith('attachment') ||
         Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString() !== '%PDF-') {
       throw new Error('Signature PDF generation or download headers failed');
+    }
+
+    let mailRecipient = await db().signature.findUniqueOrThrow({ where: { id: signature.id } });
+    for (let attempt = 0; attempt < 12 && !mailRecipient.updateUnsubscribeToken; attempt += 1) {
+      await delay(500);
+      mailRecipient = await db().signature.findUniqueOrThrow({ where: { id: signature.id } });
+    }
+    if (!mailRecipient.updateUnsubscribeToken || !await unsubscribeCampaignUpdates(mailRecipient.updateUnsubscribeToken) ||
+        (await db().signature.findUniqueOrThrow({ where: { id: signature.id } })).emailUpdatesOptIn) {
+      throw new Error('The mailing worker must provide a working unsubscribe token');
     }
 
     const reason = 'Test report';

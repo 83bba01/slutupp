@@ -1,3 +1,4 @@
+import { saveCampaignUpdate } from '../../../../lib/campaign-updates';
 import { pdfRetentionMs } from '../../../../lib/signature-pdf-files';
 import { campaignLinkFields, readCampaignLinks } from '../../../../lib/campaign-fields';
 import { CampaignAddress } from '../../../../components/campaign-map';
@@ -136,6 +137,17 @@ export default async function ManagePage({ params, searchParams }: {
     redirect(path + '?status=' + (result === 'denied' ? 'invalid' : 'signatures-' + result));
   }
 
+  async function saveUpdate(form: FormData) {
+    'use server';
+    const result = await saveCampaignUpdate(slug, await readSession(slug), {
+      id: formValue(form, 'id') || undefined,
+      title: formValue(form, 'title'),
+      body: formValue(form, 'body'),
+      mail: form.get('mail') === 'yes',
+    });
+    redirect(path + '?status=update-' + result + '#uppdateringar');
+  }
+
   async function logout() {
     'use server';
     if ((await cookies()).has(adminCookie)) await adminLogout();
@@ -153,7 +165,7 @@ export default async function ManagePage({ params, searchParams }: {
     </form>
   </main>;
 
-  const [campaign, categories, history, releasedRequests] = await Promise.all([
+  const [campaign, categories, history, releasedRequests, updates] = await Promise.all([
     db().campaign.findUniqueOrThrow({
       where: { id: access.campaign.id },
       select: {
@@ -169,6 +181,10 @@ export default async function ManagePage({ params, searchParams }: {
       orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
       select: { id: true, requestedAt: true },
     }),
+    db().campaignUpdate.findMany({
+      where: { campaignId: access.campaign.id },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 30,
+    }),
   ]);
   const owner = access.role === 'owner';
   const canManageAccess = owner || access.isAdmin;
@@ -177,18 +193,57 @@ export default async function ManagePage({ params, searchParams }: {
 
   return <main>
     <h1>Hantera {campaign.title}</h1>
+    <nav className="campaign-page-navigation" aria-label="Inställningar">
+      <Link href="#kampanjinnehall">Innehåll</Link>
+      <Link href="#kampanjbild">Bild</Link>
+      <Link href="#kampanjlankar">Länkar</Link>
+      {(access.role === 'owner' || access.role === 'editor') && <Link href="#uppdateringar">Uppdateringar</Link>}
+      <Link href="#begar-utskrift">Utskrifter</Link>
+      <Link href="#avancerat">Avancerat</Link>
+    </nav>
     <p><Link href={'/kampanj/' + slug}>Öppna kampanjen</Link></p>
     <form action={logout}><button>Logga ut</button></form>
-    {status && status !== 'links-saved' && status !== 'links-invalid' && <p role="status">{status === 'saved' ? 'Ändringarna är sparade.'
+    {status && !status.startsWith('update-') && status !== 'links-saved' && status !== 'links-invalid' && <p role="status">{status === 'saved' ? 'Ändringarna är sparade.'
       : status === 'archive-confirm' ? 'Skriv RADERA för att bekräfta.'
       : status === 'image-invalid' ? 'Välj en giltig JPEG-, PNG- eller WebP-bild på högst 4 MB.'
-      : status === 'signatures-limited' ? 'En begäran har nyligen skickats. Vänta 15 minuter innan du skickar en ny.'
+      : status === 'signatures-limited' ? 'En begäran har nyligen skickats. En ny utskriftsbegäran kan göras tidigast 24 timmar efter den senaste för kampanjen.'
       : status === 'signatures-sent' ? 'Din begäran har registrerats och admin har aviserats.'
       : status === 'signatures-pending' ? 'Din begäran har registrerats. Mejlet till admin kunde inte skickas.'
       : status === 'requested-owner' ? 'En länk skickas om åtgärden är tillgänglig.'
       : status === 'swish-failed' ? 'Swish kunde inte uppdateras. Försök igen.'
       : status === 'invites-failed' ? 'Kampanjen publicerades. Några redaktörsinbjudningar kunde inte skickas. Skicka dem igen under Kampanjåtkomst.'
       : status === 'failed' ? 'Mejlet kunde inte skickas. Försök igen.' : 'Kontrollera uppgifterna och försök igen.'}</p>}
+    <section id="kampanjinnehall">
+      <h2>Kampanjinnehåll</h2>
+      <form action={save}>
+        {(['title', 'body', 'organizerName', 'recipient'] satisfies (typeof editableFields[number])[]).map(field => <label key={field}>{labels[field]}
+          {field === 'body' ? <textarea name={field} defaultValue={campaign[field] ?? ''} maxLength={10000} rows={8} required />
+            : <input name={field} defaultValue={campaign[field] ?? ''} type="text"
+              required={['title', 'organizerName', 'recipient'].includes(field)} />}
+        </label>)}
+        <CampaignAddress value={campaign.locationAddress ?? ''}
+          check={process.env.GOOGLE_MAPS_API ? checkAddress : undefined} />
+        <fieldset><legend>Kategorier</legend>{categories.map(category => <label key={category.id}>
+          <input type="checkbox" name="categories" value={category.id}
+            defaultChecked={campaign.categories.some(link => link.categoryId === category.id)} /> {category.name}
+        </label>)}</fieldset>
+        {canManageAccess && <fieldset><legend>Publicering</legend>
+          <label>Status<select name="status" defaultValue={campaign.status}><option value="draft">Utkast</option><option value="published">Publicerad</option><option value="closed">Stängd</option></select></label>
+          <small>Ett utkast visas bara för dem som kan hantera kampanjen.</small>
+          <label>Synlighet<select name="visibility" defaultValue={campaign.visibility}><option value="public">Publik</option><option value="hidden">Endast med länk</option></select></label>
+        </fieldset>}
+        <button>Spara ändringar</button>
+      </form>
+    </section>
+    <section id="kampanjbild">
+      <h2>Kampanjbild</h2>
+      {campaign.image && <img className="campaign-cover" alt="Kampanjbild" src={'/kampanj/' + slug + '/bild'} />}
+      <form action={saveImage}>
+        <label>Välj bild<input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+        <button>Spara bild</button>
+        {campaign.image && <button name="intent" value="remove">Ta bort bild</button>}
+      </form>
+    </section>
     <details id="kampanjlankar" open={status === 'links-saved' || status === 'links-invalid'}>
       <summary>Kampanjens länkar</summary>
       {status === 'links-saved' && <p role="status">Länkarna har sparats.</p>}
@@ -200,38 +255,31 @@ export default async function ManagePage({ params, searchParams }: {
         <button>Spara länkar</button>
       </form>
     </details>
-    <section>
-      <h2>Redigera kampanj</h2>
-      <form action={save}>
-        {editableFields.filter(field => field !== 'locationAddress').map(field => <label key={field}>{labels[field]}
-          {field === 'body' ? <textarea name={field} defaultValue={campaign[field] ?? ''} maxLength={10000} required />
-            : <input name={field} defaultValue={campaign[field] ?? ''} type="text"
-              required={['title', 'organizerName', 'recipient'].includes(field)} />}
-        </label>)}
-        <CampaignAddress value={campaign.locationAddress ?? ''}
-          check={process.env.GOOGLE_MAPS_API ? checkAddress : undefined} />
-        <fieldset><legend>Kategorier</legend>{categories.map(category => <label key={category.id}>
-          <input type="checkbox" name="categories" value={category.id}
-            defaultChecked={campaign.categories.some(link => link.categoryId === category.id)} /> {category.name}
-        </label>)}</fieldset>
-        {canManageAccess && <>
-          <label>Status<select name="status" defaultValue={campaign.status}><option value="draft">Utkast</option><option value="published">Publicerad</option><option value="closed">Stängd</option></select></label>
-          <small>Ett utkast visas bara för dem som kan hantera kampanjen.</small>
-          <label>Synlighet<select name="visibility" defaultValue={campaign.visibility}><option value="public">Publik</option><option value="hidden">Endast med länk</option></select></label>
-        </>}
-        <button>Spara ändringar</button>
+    {(access.role === 'owner' || access.role === 'editor') && <section id="uppdateringar">
+      <h2>Kampanjuppdateringar</h2>
+      {status?.startsWith('update-') && <p role="status">{status === 'update-queued' ? 'Uppdateringen är publicerad och mejlutskicket är köat.'
+        : status === 'update-saved' ? 'Uppdateringen har sparats.'
+        : status === 'update-limited' ? 'Kampanjen kan publicera en ny uppdatering var 24:e timme.'
+        : 'Uppdateringen kunde inte sparas. Kontrollera fälten och kampanjens status.'}</p>}
+      <form action={saveUpdate}>
+        <label>Rubrik<input name="title" required maxLength={191} /></label>
+        <label>Uppdatering<textarea name="body" required maxLength={6000} rows={5} /></label>
+        <label><input type="checkbox" name="mail" value="yes" /> Mejla dem som har valt att få kampanjuppdateringar</label>
+        <button>Publicera uppdatering</button>
       </form>
-    </section>
+      {updates.map(update => <details key={update.id}>
+        <summary>{update.title} · {update.createdAt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })}</summary>
+        {update.mailRequested && <p>{update.mailFinishedAt ? 'Utskicket är klart.' : 'Utskicket är köat.'}
+          {' '}{update.mailSent} skickade{update.mailFailed > 0 && ` · ${update.mailFailed} kunde inte skickas`}</p>}
+        <form action={saveUpdate}>
+          <input type="hidden" name="id" value={update.id} />
+          <label>Rubrik<input name="title" required maxLength={191} defaultValue={update.title} /></label>
+          <label>Uppdatering<textarea name="body" required maxLength={6000} rows={5} defaultValue={update.body} /></label>
+          <button>Spara redigering</button>
+        </form>
+      </details>)}
+    </section>}
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
-    <section>
-      <h2>Kampanjbild</h2>
-      {campaign.image && <img className="campaign-cover" alt="Kampanjbild" src={'/kampanj/' + slug + '/bild'} />}
-      <form action={saveImage}>
-        <label>Välj bild<input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-        <button>Spara bild</button>
-        {campaign.image && <button name="intent" value="remove">Ta bort bild</button>}
-      </form>
-    </section>
     <section id="begar-utskrift">
       <h2>Utskrifter av underskrifter</h2>
       {releasedRequests.length > 0 && <ul>
@@ -254,7 +302,7 @@ export default async function ManagePage({ params, searchParams }: {
         <button>Begär utskrift</button>
       </form>
     </section>
-    <section>
+    <section id="avancerat">
       <h2>Avancerade inställningar</h2>
       {canManageAccess && <>
         <h3>Kampanjåtkomst</h3>

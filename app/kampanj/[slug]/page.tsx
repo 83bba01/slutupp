@@ -21,10 +21,10 @@ const messages: Record<string, string> = {
 
 export default async function CampaignPage({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ status?: string; kommentarer?: string; kontakt?: string }>;
+  searchParams: Promise<{ status?: string; kommentarer?: string; kontakt?: string; uppdatering?: string }>;
 }) {
   const { slug } = await params;
-  const { status, kommentarer, kontakt } = await searchParams;
+  const { status, kommentarer, kontakt, uppdatering } = await searchParams;
   const requestedPage = Number(kommentarer ?? '1');
   const commentPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 10000 ? requestedPage : 1;
   const campaignPath = '/kampanj/' + encodeURIComponent(slug);
@@ -40,7 +40,7 @@ export default async function CampaignPage({ params, searchParams }: {
   });
   if (!campaign || (campaign.status === 'draft' || campaign.status === 'archived')) notFound();
 
-  const [recent, comments, goal] = await Promise.all([
+  const [recent, comments, goal, updates, linkedUpdate] = await Promise.all([
     db().signature.findMany({
       where: { campaignId: campaign.id, status: 'confirmed', confirmedAt: { not: null } },
       select: { id: true, firstName: true, lastName: true, createdAt: true },
@@ -55,7 +55,15 @@ export default async function CampaignPage({ params, searchParams }: {
       where: { enabled: true, OR: [{ switchAt: null }, { switchAt: { gt: campaign.confirmedSignatureCount } }] },
       select: { threshold: true }, orderBy: { threshold: 'asc' },
     }),
+    db().campaignUpdate.findMany({
+      where: { campaignId: campaign.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
+      select: { id: true, title: true, body: true, createdAt: true },
+    }),
+    typeof uppdatering === 'string' && /^[a-z0-9]{1,30}$/.test(uppdatering) ? db().campaignUpdate.findFirst({
+      where: { id: uppdatering, campaignId: campaign.id }, select: { id: true, title: true, body: true, createdAt: true },
+    }) : null,
   ]);
+  if (linkedUpdate && !updates.some(update => update.id === linkedUpdate.id)) updates.unshift(linkedUpdate);
   const links = [
     ['Facebook-sida', campaign.facebookPageUrl], ['Facebook-grupp', campaign.facebookGroupUrl],
     ['Instagram', campaign.instagramUrl], ['WhatsApp', campaign.whatsappGroupUrl], ['Telegram', campaign.telegramGroupUrl],
@@ -117,18 +125,21 @@ export default async function CampaignPage({ params, searchParams }: {
     redirect(url + '?status=sent');
   }
 
-  return <main>
+  return <main className="campaign-page">
     <nav className="campaign-page-navigation" aria-label="Kampanjnavigering">
       <Link href="/kampanjer">Alla kampanjer</Link>
       <Link href={campaignPath + '/hantera'}>Hantera kampanj</Link>
     </nav>
-    <article>
+    <article className="campaign-intro">
+      {slug === 'parker-for-alla-test' && <p className="campaign-demo">Testkampanj · Syntetiska underskrifter och kommentarer</p>}
       <h1>{campaign.title}</h1>
-      {campaign.image && <img className="campaign-cover" src={'/kampanj/' + slug + '/bild'} alt={'Kampanjbild för ' + campaign.title} />}
+      {campaign.image && <figure className="campaign-figure">
+        <img className="campaign-cover" src={'/kampanj/' + slug + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
+        {slug === 'parker-for-alla-test' && <figcaption>Tantolunden. Foto <a href="https://commons.wikimedia.org/wiki/File:Tantolunden_2026_1.jpg">Ascilto</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>}
+      </figure>}
       <p>Bakom kampanjen: {campaign.organizerName}</p>
       <p>Till: {campaign.recipient}</p>
 
-      <p className="campaign-body">{campaign.body}</p>
       <section className="campaign-goal">
         <h2>Underskrifter och mål</h2>
         <p><strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> bekräftade underskrifter</p>
@@ -137,6 +148,7 @@ export default async function CampaignPage({ params, searchParams }: {
           {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
         </>}
       </section>
+      <p className="campaign-body">{campaign.body}</p>
       {campaign.milestones.length > 0 && <section>
         <h2>Uppnådda milstolpar</h2>
         <ul>{campaign.milestones.map(milestone => <li key={milestone.threshold}>
@@ -159,6 +171,14 @@ export default async function CampaignPage({ params, searchParams }: {
         <ul>{campaign.history.map((change, index) => <li key={index}>{change.before} → {change.after}</li>)}</ul>
       </details>}
     </article>
+    {updates.length > 0 && <section id="uppdateringar">
+      <h2>Kampanjuppdateringar</h2>
+      {updates.map(update => <article className="campaign-update" id={'uppdatering-' + update.id} key={update.id}>
+        <time dateTime={update.createdAt.toISOString()}>{update.createdAt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })}</time>
+        <h3>{update.title}</h3>
+        <p className="campaign-body">{update.body}</p>
+      </article>)}
+    </section>}
     {campaign.locationAddress?.trim() && <CampaignMap address={campaign.locationAddress}
       imagePath={process.env.GOOGLE_MAPS_API ? campaignPath + '/karta' : undefined} />}
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
@@ -178,7 +198,7 @@ export default async function CampaignPage({ params, searchParams }: {
         </form>
       </details>
     </section>
-    {campaign.status === 'published' && <section>
+    {campaign.status === 'published' && <section id="skriv-under">
       <h2>Skriv under</h2>
       <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
       {status && messages[status] && <p role="status">{messages[status]}</p>}
@@ -196,7 +216,7 @@ export default async function CampaignPage({ params, searchParams }: {
         <fieldset>
           <legend>E-postutskick</legend>
           <label><input name="emailUpdates" type="radio" value="no" required /> Nej. Jag önskar ingen vidare info.</label>
-          <label><input name="emailUpdates" type="radio" value="yes" required /> Ja! Maila mig om kampanjen går i mål samt om andra relevanta kampanjer</label>
+          <label><input name="emailUpdates" type="radio" value="yes" required /> Ja, mejla mig om uppdateringar och när den här kampanjen går i mål</label>
         </fieldset>
         <button type="submit">SKRIV UNDER</button>
         <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>

@@ -1,5 +1,6 @@
-import "./globals.css";
-import { DesktopNavigation } from '../components/site-navigation';
+import './globals.css';
+import './designs.css';
+import { SiteNavigation, SiteFooter } from '../components/site-navigation';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
@@ -9,5 +10,11 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="sv"><body><DesktopNavigation />{children}</body></html>;
+  const staging = process.env.SLUTUPP_STAGING === '1';
+  return <html lang="sv" suppressHydrationWarning><body>
+    {staging && <script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.design=localStorage.getItem('slutupp-design')||'nordisk'}catch{}" }} />}
+    <SiteNavigation staging={staging} />
+    {children}
+    <SiteFooter />
+  </body></html>;
 }

@@ -30,6 +30,7 @@ jobs:
             --define:import.meta.url=workerModuleUrl --banner:js='const workerModuleUrl = require("node:url").pathToFileURL(__filename).href;' \
             --outfile=.next/standalone/migration-runtime/signature-pdf-worker.cjs
           cp -a .next/static .next/standalone/.next/static
+          cp -a public .next/standalone/public
           cp -a prisma prisma.config.ts .next/standalone/migration-runtime/
           cp scripts/start-staging.cjs .next/standalone/
           tar --exclude='./next' --exclude='./@next' --exclude='./@img' --exclude='./sharp' -cf "$RUNNER_TEMP/migration-dependencies.tar" -C node_modules .
@@ -81,7 +82,8 @@ jobs:
               result=$(curl -sS --max-time 40 --request POST -H "Authorization: $smoke_key" https://tstv2.slutupp.se/api/internal/staging-smoke) || break
               if [[ "$result" == '{"campaign":"email-confirmed","access":"verified","archive":"verified","reports":"verified","contact":"verified","mail":"captured","before":0,"after":1}' ]] &&
                  curl -fsSI --max-time 10 https://tstv2.slutupp.se/kampanjer | grep -i '^x-robots-tag: noindex' >/dev/null &&
-                 curl -fsS --max-time 10 https://tstv2.slutupp.se/kampanj/testkampanj | grep -F 'SlutUpps testkampanj' >/dev/null; then
+                 curl -fsS --max-time 10 https://tstv2.slutupp.se/kampanj/testkampanj | grep -F 'SlutUpps testkampanj' >/dev/null &&
+                 curl -fsS --max-time 120 --request POST -H "Authorization: $smoke_key" 'https://tstv2.slutupp.se/api/internal/staging-smoke?fixture=1' | grep -Fx '{"signatures":30000}' >/dev/null; then
                 ssh "${ssh_options[@]}" "$target" "rm -f apps/slutupp/tstv2.slutupp.se/releases/$release/.smoke-key"
                 printf '%s\n' "$result"
                 exit 0

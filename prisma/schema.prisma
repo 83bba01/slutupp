@@ -73,6 +73,7 @@ model Campaign {
   archivedAt              DateTime?
   image                   CampaignImage?
   signatureRequests       SignatureRequest[]
+  updates                 CampaignUpdate[]
   contactMessages         CampaignContact[]
   signatures              Signature[]
   categories              CampaignCategory[]
@@ -95,6 +96,7 @@ model Signature {
   commentVisible           Boolean         @default(false)
   reports                  CommentReport[]
   emailUpdatesOptIn        Boolean
+  updateUnsubscribeToken   String?         @unique @db.VarChar(43)
   status                   SignatureStatus @default(pending)
   createdAt                DateTime        @default(now())
   confirmedAt              DateTime?
@@ -104,6 +106,7 @@ model Signature {
 
   @@unique([campaignId, email])
   @@index([campaignId, status, id])
+  @@index([campaignId, status, emailUpdatesOptIn, id], map: "campaign_update_recipients_idx")
   @@index([campaignId, status, createdAt, id], map: "signature_recent_idx")
   @@index([campaignId, status, commentVisible, createdAt, id], map: "signature_comments_idx")
 }
@@ -203,6 +206,7 @@ model SignatureRequest {
   @@index([pdfReadyAt, pdfFailedAt, pdfQueuedAt], map: "signature_pdf_queue_idx")
   @@index([requestedAt])
   @@index([campaignId, email, requestedAt])
+  @@index([campaignId, requestedAt])
 }
 
 model SignaturePdfAccess {
@@ -244,4 +248,22 @@ model CampaignContact {
 
   @@index([createdAt])
   @@index([campaignId, createdAt])
+}
+
+model CampaignUpdate {
+  id             String    @id @default(cuid()) @db.VarChar(30)
+  campaignId     String    @db.VarChar(30)
+  campaign       Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title          String    @db.VarChar(191)
+  body           String    @db.Text
+  createdAt      DateTime  @default(now())
+  editedAt       DateTime?
+  mailRequested  Boolean   @default(false)
+  mailFinishedAt DateTime?
+  mailCursor     String?   @db.VarChar(30)
+  mailSent       Int       @default(0) @db.UnsignedInt
+  mailFailed     Int       @default(0) @db.UnsignedInt
+
+  @@index([campaignId, createdAt])
+  @@index([mailRequested, mailFinishedAt, createdAt], map: "campaign_update_mail_queue_idx")
 }

@@ -1,0 +1,152 @@
+:root {
+  --bg: #f3f6f7; --surface: #fff; --ink: #172a33; --muted: #465e68; --line: #c9d6db;
+  --accent: #14546b; --on-accent: #fff; --hero: #dcecf2; --hero-end: #f1f7fa;
+  --radius: 22px; --content: 53rem; --heading: system-ui, sans-serif;
+  --shadow: 0 15px 48px #1630440d;
+}
+[data-design="skogsro"] {
+  --bg: #eef4ed; --surface: #fafff8; --ink: #192f24; --muted: #415c4a; --line: #c5d6c6;
+  --accent: #21563c; --hero: #c8dfca; --hero-end: #f4f9ef;
+  --radius: 32px; --content: 58rem; --heading: Georgia, serif;
+}
+[data-design="kustlinje"] {
+  --bg: #eff8fb; --surface: #fff; --ink: #142d3e; --muted: #415e72; --line: #b7d5e0;
+  --accent: #00546c; --hero: #bce7ee; --hero-end: #e8fafa; --radius: 12px;
+}
+[data-design="redaktion"] {
+  --bg: #f6f3eb; --surface: #fffcf5; --ink: #2a2520; --muted: #655749; --line: #d1c7b9;
+  --accent: #7a3226; --hero: #efe7d6; --hero-end: #faf6ea;
+  --radius: 0; --content: 57rem; --heading: Georgia, serif; --shadow: none;
+}
+[data-design="solvarm"] {
+  --bg: #f9f4e9; --surface: #fffdf6; --ink: #352b1d; --muted: #685638; --line: #e2d0a8;
+  --accent: #754700; --hero: #f6d58e; --hero-end: #fff2cc; --radius: 28px;
+}
+[data-design="iris"] {
+  --bg: #f5f2fb; --surface: #fffdff; --ink: #29213e; --muted: #5b4e71; --line: #d8cde8;
+  --accent: #593696; --hero: #dccbf7; --hero-end: #faf0ff; --radius: 34px;
+}
+[data-design="medborgare"] {
+  --bg: #edf2fb; --surface: #fff; --ink: #172d4d; --muted: #455e7f; --line: #bbcde7;
+  --accent: #173d82; --hero: #d2e0fa; --hero-end: #f5f8ff; --radius: 7px; --shadow: none;
+}
+[data-design="lerjord"] {
+  --bg: #f8efea; --surface: #fffaf6; --ink: #392721; --muted: #71534a; --line: #dec6bb;
+  --accent: #883b2c; --hero: #edc5b7; --hero-end: #fff1e8;
+  --radius: 18px; --content: 56rem; --heading: Georgia, serif;
+}
+[data-design="nattljus"] {
+  color-scheme: dark;
+  --bg: #121b22; --surface: #1b2a34; --ink: #eff9f7; --muted: #b3c9cf; --line: #46606e;
+  --accent: #a7efdf; --on-accent: #10251f; --hero: #254451; --hero-end: #1c303d;
+  --radius: 21px; --shadow: none;
+}
+[data-design="klarhet"] {
+  --bg: #f5f5f5; --surface: #fff; --ink: #191919; --muted: #505050; --line: #c4c4c4;
+  --accent: #282828; --hero: #e9e9e9; --hero-end: #fff; --radius: 4px; --content: 49rem; --shadow: none;
+}
+body { background: var(--bg); color: var(--ink); }
+main { max-width: var(--content); }
+a { color: var(--accent); text-underline-offset: .22em; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 3px;
+}
+h1, h2 { font-family: var(--heading); }
+h1 { font-size: clamp(2.1rem, 5vw, 4rem); letter-spacing: -.042em; }
+article, section { background: var(--surface); border-radius: var(--radius); }
+input:not([type=radio]):not([type=checkbox]), textarea, select {
+  color: var(--ink); background: var(--surface); border-color: var(--line);
+}
+button, .site-cta { color: var(--on-accent); background: var(--accent); border-radius: max(4px, calc(var(--radius) / 2)); }
+button.comment-report-button { color: var(--accent); background: transparent; }
+.campaign-goal progress { width: 100%; accent-color: var(--accent); }
+.campaign-category-filter a[aria-current="page"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.site-header { display: block; background: var(--surface); border-bottom: 1px solid var(--line); }
+.site-nav {
+  max-width: 76rem; margin: auto; padding: 1rem 1.25rem; display: flex;
+  align-items: center; flex-wrap: wrap; gap: .75rem 1.4rem; font-size: .94rem;
+}
+.site-nav a, .site-brand { text-decoration: none; }
+.site-nav a:hover { text-decoration: underline; }
+.site-brand { color: var(--ink); font-family: var(--heading); font-size: 1.6rem; font-weight: 800; letter-spacing: -.05em; }
+.site-nav .site-brand { margin-right: auto; }
+.site-cta { padding: .55rem .9rem; font-weight: 700; }
+.design-picker { display: flex; align-items: center; gap: .5rem; }
+.design-picker select { margin: 0; padding: .35rem; min-width: 7.5rem; }
+.home-links { display: block; }
+.site-footer { background: var(--surface); border-top: 1px solid var(--line); color: var(--muted); }
+.footer-inner { max-width: 72rem; margin: auto; padding: 2.7rem 1.25rem; display: grid; gap: 1.5rem 4rem; }
+.footer-inner p { max-width: 39ch; }
+.footer-inner nav { display: flex; flex-wrap: wrap; align-content: start; gap: .6rem 1.5rem; }
+.campaign-page > .campaign-intro {
+  background: linear-gradient(140deg, var(--hero), var(--hero-end)); border: 1px solid var(--line);
+  padding: clamp(1.35rem, 5vw, 3.75rem); box-shadow: var(--shadow);
+}
+.campaign-intro .campaign-goal { margin-top: 1.75rem; border: 1px solid var(--line); }
+.campaign-page > section, .campaign-page > .campaign-sharing { border: 1px solid var(--line); box-shadow: var(--shadow); }
+.campaign-intro .campaign-body { max-width: 65ch; }
+.campaign-demo { font-size: .9rem; color: var(--muted); }
+.campaign-cover { border-radius: calc(var(--radius) / 2); }
+[data-design="redaktion"] .campaign-intro h1, [data-design="lerjord"] .campaign-intro h1 { font-weight: 500; }
+[data-design="redaktion"] .campaign-intro { border-top: 5px solid var(--accent); }
+[data-design="kustlinje"] .campaign-intro { border-inline-start: .55rem solid var(--accent); }
+[data-design="solvarm"] .campaign-intro { background: radial-gradient(ellipse at 92% 10%, var(--hero), var(--hero-end) 78%); }
+[data-design="iris"] .campaign-intro { background: linear-gradient(125deg, var(--hero-end) 5%, var(--hero)); }
+[data-design="nattljus"] .campaign-intro { border-top: 3px solid var(--accent); }
+[data-design="klarhet"] .campaign-intro { background: var(--surface); }
+[data-design="klarhet"] .campaign-page > section { border-inline: 0; }
+@media (min-width: 52rem) {
+  .footer-inner { grid-template-columns: 1fr 1fr; }
+  [data-design="kustlinje"] .campaign-page, [data-design="medborgare"] .campaign-page, [data-design="nattljus"] .campaign-page {
+    max-width: 76rem; display: grid; gap: 1rem; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  :is([data-design="kustlinje"], [data-design="medborgare"], [data-design="nattljus"]) .campaign-page > * { grid-column: 1 / -1; }
+  :is([data-design="kustlinje"], [data-design="medborgare"], [data-design="nattljus"]) .campaign-page:has(#skriv-under) > .campaign-intro { grid-column: 1; grid-row: 2; }
+  :is([data-design="kustlinje"], [data-design="medborgare"], [data-design="nattljus"]) .campaign-page > #skriv-under { grid-column: 2; grid-row: 2; }
+  :is([data-design="iris"], [data-design="solvarm"]) .campaign-intro h1 { max-width: 15ch; }
+}
+@media print {
+  .site-header, .site-footer { display: none; }
+}
+.campaign-edit-form > section { display: grid; gap: .85rem; margin: 0; border: 1px solid var(--line); }
+.form-columns { display: grid; gap: .85rem; }
+.campaign-edit-form fieldset label { display: inline-flex; gap: .4rem; margin: .25rem .75rem .25rem 0; }
+.campaign-edit-form details, #kampanjlankar, #uppdateringar details {
+  padding: .8rem 1rem; border: 1px solid var(--line); border-radius: max(4px, calc(var(--radius) / 2));
+}
+#kampanjlankar { margin-bottom: 1rem; background: var(--surface); }
+summary { cursor: pointer; font-weight: 650; }
+details[open] > summary { margin-bottom: .65rem; }
+#uppdateringar details { margin-top: .75rem; }
+.campaign-update { padding: .8rem 0 .4rem 1.15rem; margin: 0 0 .8rem; border-left: 2px solid var(--line); border-radius: 0; }
+.campaign-update:target { border-color: var(--accent); }
+.campaign-update h3 { margin: .25rem 0; }
+.campaign-update time, .campaign-byline { color: var(--muted); font-size: .94rem; }
+.campaign-list-page { max-width: 76rem; }
+.campaign-results { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.campaign-results > article { border: 1px solid var(--line); box-shadow: var(--shadow); margin: 0; }
+.campaign-results h2 { font-size: 1.55rem; }
+.campaign-search { grid-template-columns: minmax(0, 32rem) max-content; align-items: end; }
+@media (min-width: 42rem) { .form-columns { grid-template-columns: 1fr 1fr; } }
+[data-design="redaktion"] .campaign-results, [data-design="klarhet"] .campaign-results { grid-template-columns: minmax(0, 1fr); max-width: 55rem; }
+[data-design="iris"] .campaign-results > article { border-top: 6px solid var(--hero); }
+[data-design="medborgare"] .campaign-results > article { border-inline-start: 4px solid var(--accent); }
+.campaign-figure { margin: 0 0 1.4rem; }
+.campaign-figure .campaign-cover { margin-bottom: .35rem; aspect-ratio: 16 / 9; object-fit: cover; }
+.campaign-figure figcaption { font-size: .79rem; color: var(--muted); }
+[data-design="skogsro"] .campaign-figure .campaign-cover { aspect-ratio: 2 / 1; }
+[data-design="skogsro"] .campaign-goal { background: var(--hero-end); }
+[data-design="redaktion"] .campaign-page > section { box-shadow: none; border-inline: 0; }
+[data-design="redaktion"] .campaign-figure .campaign-cover { aspect-ratio: 2.25 / 1; }
+[data-design="solvarm"] .campaign-intro { text-align: center; }
+[data-design="solvarm"] .campaign-intro :is(h1, .campaign-body) { margin-inline: auto; }
+[data-design="solvarm"] .campaign-intro figcaption { text-align: left; }
+[data-design="iris"] .campaign-intro .campaign-goal { background: var(--hero-end); }
+[data-design="lerjord"] .campaign-figure .campaign-cover { aspect-ratio: 1.85 / 1; }
+[data-design="lerjord"] .campaign-update { border-left-width: 5px; }
+[data-design="klarhet"] .campaign-goal { border-inline: 0; }
+@media (min-width: 52rem) {
+  [data-design="lerjord"] .campaign-intro .campaign-figure { float: right; width: 43%; margin: 0 0 1.35rem 1.4rem; }
+  [data-design="lerjord"] .campaign-intro::after { display: block; content: ''; clear: both; }
+}

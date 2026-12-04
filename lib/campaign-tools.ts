@@ -107,10 +107,8 @@ export async function requestSignatures(slug: string, session: string, message: 
     const access = await sessionAccess(slug, session, tx, true);
     if (!access) return null;
     const campaignId = access.campaign.id;
-    const recent = await tx.signatureRequest.findFirst({ where: { campaignId, email: access.email }, orderBy: { requestedAt: 'desc' } });
-    if (recent && (Date.now() - +recent.requestedAt < 900000 || (recent.message === message && !recent.notifiedAt))) {
-      return recent.message === message ? recent : 'limited';
-    }
+    const recent = await tx.signatureRequest.findFirst({ where: { campaignId }, orderBy: { requestedAt: 'desc' } });
+    if (recent && Date.now() - +recent.requestedAt < 86400000) return 'limited';
     return tx.signatureRequest.create({ data: { campaignId, email: access.email, message } });
   });
   if (!request) return 'denied';

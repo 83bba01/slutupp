@@ -54,31 +54,31 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
   }
 
   return <main>
-    <h1>Skapa testkampanj</h1>
+    <h1>Skapa en namninsamling</h1>
     {status && <p role="status">{status === 'sent' ? 'Öppna bekräftelsemejlet för att godkänna och publicera kampanjen.'
       : status === 'invalid' ? 'Kontrollera alla fält och välj minst en kategori.'
       : status === 'image-invalid' ? 'Välj en giltig JPEG-, PNG- eller WebP-bild på högst 4 MB.'
       : 'Kampanjen kunde inte förberedas eller godkännandemejlet kunde inte skickas. Försök igen.'}</p>}
-    <form action={create}>
-      <label>Din e-postadress<input type="email" name="email" autoComplete="email" maxLength={254} required /></label>
+    <form action={create} className="campaign-edit-form">
+      <section>
+      <h2>Om kampanjen</h2>
       <label>Rubrik<input name="title" maxLength={191} required /></label>
+      <label>Kampanjtext<textarea name="body" rows={8} maxLength={10000} required /></label>
+      <div className="form-columns">
+        <label>Vem står bakom kampanjen?<input name="organizer" maxLength={191} required /></label>
+        <label>Vem riktar sig kampanjen till?<input name="recipient" maxLength={191} required /></label>
+      </div>
       <CampaignAddress value="" />
-      <label>Vem står bakom kampanjen?<input name="organizer" maxLength={191} required /></label>
-      <label>Vem riktar sig kampanjen till?<input name="recipient" maxLength={191} required /></label>
-      <label>Kampanjtext<textarea name="body" maxLength={10000} required /></label>
+      <label>Kampanjbild (frivilligt)<input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
       <fieldset><legend>Kategorier</legend>
         {categories.map(category => <label key={category.id}><input type="checkbox" name="categories" value={category.id} /> {category.name}</label>)}
       </fieldset>
+      </section>
+      <section>
+      <h2>Publicering och åtkomst</h2>
+      <label>Din e-postadress<input type="email" name="email" autoComplete="email" maxLength={254} required /></label>
       <label>Synlighet<select name="visibility"><option value="public">Publik</option><option value="hidden">Endast med länk</option></select></label>
       <label>Status efter godkännande<select name="status"><option value="published">Öppen</option><option value="closed">Stängd</option></select></label>
-      <label>Kampanjbild (frivilligt)<input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-      <label>Swish-nummer (frivilligt)<input name="swishPhoneNumber" type="tel" maxLength={30} /></label>
-      <details>
-        <summary>Kampanjens länkar</summary>
-        {campaignLinkFields.map(field => <label key={field}>{campaignLinkLabels[field][0]}
-          <input name={field} type="url" maxLength={2048} placeholder="https://" />
-        </label>)}
-      </details>
       <details>
         <summary>Kampanjåtkomst</summary>
         <label>Redaktörernas e-postadresser (frivilligt)
@@ -86,6 +86,17 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
         </label>
         <small>Ange upp till tio adresser, åtskilda med kommatecken eller radbrytningar. Inbjudningarna skickas när du har godkänt kampanjen.</small>
       </details>
+      </section>
+      <section>
+      <h2>Valfria tillägg</h2>
+      <label>Swish-nummer<input name="swishPhoneNumber" type="tel" maxLength={30} /></label>
+      <details>
+        <summary>Kampanjens länkar</summary>
+        {campaignLinkFields.map(field => <label key={field}>{campaignLinkLabels[field][0]}
+          <input name={field} type="url" maxLength={2048} placeholder="https://" />
+        </label>)}
+      </details>
+      </section>
       <button type="submit">Skicka godkännandemejl</button>
     </form>
   </main>;
