@@ -1,3 +1,4 @@
+import { campaignLinkFields, campaignLinkLabels } from '../../../lib/campaign-fields';
 import { cookies } from 'next/headers';
 import { createHash } from 'node:crypto';
 import { redirect } from 'next/navigation';
@@ -9,9 +10,9 @@ export const dynamic = 'force-dynamic';
 export const metadata = { referrer: 'no-referrer' as const };
 
 export default async function ApproveCampaign({ searchParams }: {
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string; status?: string }>;
 }) {
-  const { token } = await searchParams;
+  const { token, status } = await searchParams;
   const campaign = typeof token === 'string' && /^[\w-]{43}$/.test(token)
     ? await db().campaign.findFirst({
         where: {
@@ -25,7 +26,9 @@ export default async function ApproveCampaign({ searchParams }: {
           recipient: true,
           body: true,
           locationAddress: true,
-          visibility: true,
+          visibility: true, closedAt: true, swishPhoneNumber: true, image: { select: { campaignId: true } },
+          facebookPageUrl: true, facebookGroupUrl: true, instagramUrl: true, whatsappGroupUrl: true,
+          telegramGroupUrl: true, signalGroupUrl: true, websiteUrl: true,
           categories: { select: { category: { select: { name: true } } } },
         },
       })
@@ -36,6 +39,8 @@ export default async function ApproveCampaign({ searchParams }: {
     let session = '';
     const slug = await confirmCampaignPublication(typeof token === 'string' ? token : '', async (tx, campaignId, email) => {
       session = await createCampaignSession(tx, campaignId, email);
+    }).catch(() => {
+      redirect('/kampanj/bekrafta?' + new URLSearchParams({ token: typeof token === 'string' ? token : '', status: 'failed' }));
     });
     if (!slug) redirect('/kampanj/bekrafta');
     const campaignPath = '/kampanj/' + encodeURIComponent(slug);
@@ -49,6 +54,7 @@ export default async function ApproveCampaign({ searchParams }: {
   return <main>
     <h1>Godkänn din kampanj</h1>
     {campaign ? <>
+      {status === 'failed' && <p role="alert">Kampanjen kunde inte publiceras just nu. Försök igen.</p>}
       <article>
         <h2>{campaign.title}</h2>
         <dl>
@@ -56,6 +62,12 @@ export default async function ApproveCampaign({ searchParams }: {
           <dt>Mottagare</dt><dd>{campaign.recipient}</dd>
           {campaign.locationAddress && <><dt>Plats</dt><dd>{campaign.locationAddress}</dd></>}
           <dt>Kategorier</dt><dd>{campaign.categories.map(({ category }) => category.name).join(', ')}</dd>
+          <dt>Status efter godkännande</dt><dd>{campaign.closedAt ? 'Stängd' : 'Öppen'}</dd>
+          {campaign.image && <><dt>Kampanjbild</dt><dd>En bild har lagts till</dd></>}
+          {campaign.swishPhoneNumber && <><dt>Swish-nummer</dt><dd>{campaign.swishPhoneNumber}</dd></>}
+          {campaignLinkFields.map(field => campaign[field] && <div key={field}>
+            <dt>{campaignLinkLabels[field][0]}</dt><dd>{campaign[field]}</dd>
+          </div>)}
           <dt>Synlighet</dt><dd>{campaign.visibility === 'public' ? 'Publik' : 'Endast med länk'}</dd>
         </dl>
         <h3>Kampanjtext</h3>

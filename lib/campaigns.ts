@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
+import type { CampaignLinks } from './campaign-fields';
+import { generateSwishQr } from './swish';
 import { db } from './db';
 
 const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -11,7 +13,7 @@ export function matchesKey(value: string, key: string | undefined) {
   return submitted.length === expected.length && timingSafeEqual(submitted, expected);
 }
 
-type CampaignInput = {
+type CampaignInput = Partial<CampaignLinks> & {
   slug: string;
   title: string;
   organizerName: string;
@@ -20,13 +22,18 @@ type CampaignInput = {
   categoryIds: number[];
   locationAddress?: string;
   visibility?: 'hidden' | 'public';
+  initialStatus?: 'published' | 'closed';
+  image?: Uint8Array<ArrayBuffer>;
+  swishPhoneNumber?: string;
 };
 
 async function createCampaign(input: CampaignInput, email: string, publication?: { publicationTokenHash: string; publicationExpiresAt: Date }) {
-  const { categoryIds, ...campaign } = input;
+  const { categoryIds, initialStatus = 'published', image, swishPhoneNumber, ...campaign } = input;
   if (!categoryIds.length || await db().category.count({ where: { id: { in: categoryIds } } }) !== categoryIds.length) {
     throw new Error('Välj minst en giltig kategori.');
   }
+  const swishMessage = swishPhoneNumber ? Array.from('Donation SlutUpp: ' + campaign.title).slice(0, 50).join('') : null;
+  const swishQr = !publication && swishPhoneNumber && swishMessage ? await generateSwishQr(swishPhoneNumber, swishMessage) : null;
   const owner = await db().user.upsert({
     where: { email: email },
     create: { email: email },
@@ -38,7 +45,10 @@ async function createCampaign(input: CampaignInput, email: string, publication?:
     try {
       return await db().campaign.create({
         data: {
-          ...campaign, shortCode, ownerId: owner.id, status: publication ? 'draft' : 'published',
+          ...campaign, shortCode, ownerId: owner.id, status: publication ? 'draft' : initialStatus,
+          closedAt: initialStatus === 'closed' ? new Date() : null,
+          swishPhoneNumber, swishMessage, swishQr,
+          image: image ? { create: { content: image } } : undefined,
           visibility: campaign.visibility ?? 'hidden', publishedAt: publication ? null : new Date(),
           ...publication,
           categories: { create: categoryIds.map(categoryId => ({ categoryId })) },
@@ -96,17 +106,26 @@ export async function confirmCampaignPublication(token: string, onPublished?: (t
   if (!/^[\w-]{43}$/.test(token)) return null;
   const publicationTokenHash = tokenHash(token);
 
+  const campaign = await db().campaign.findUnique({
+    where: { publicationTokenHash },
+    select: { id: true, slug: true, status: true, closedAt: true, publicationExpiresAt: true,
+      swishPhoneNumber: true, swishMessage: true, owner: { select: { email: true } } },
+  });
+  if (!campaign) return null;
+  if (campaign.status === 'published' || campaign.status === 'closed') return campaign.slug;
+  if (campaign.status !== 'draft' || !campaign.publicationExpiresAt || campaign.publicationExpiresAt <= new Date()) return null;
+  const swishQr = campaign.swishPhoneNumber && campaign.swishMessage
+    ? await generateSwishQr(campaign.swishPhoneNumber, campaign.swishMessage) : null;
+
   return db().$transaction(async tx => {
     const now = new Date();
     const published = await tx.campaign.updateMany({
       where: { publicationTokenHash, status: 'draft', publicationExpiresAt: { gt: now } },
-      data: { status: 'published', publishedAt: now, publicationExpiresAt: null },
+      data: { status: campaign.closedAt ? 'closed' : 'published', closedAt: campaign.closedAt ? now : null,
+        publishedAt: now, publicationExpiresAt: null, swishQr },
     });
-    const campaign = await tx.campaign.findUnique({
-      where: { publicationTokenHash }, select: { id: true, slug: true, status: true, owner: { select: { email: true } } },
-    });
-    if (campaign?.status !== 'published') return null;
     if (published.count && onPublished) await onPublished(tx, campaign.id, campaign.owner.email);
+    if (!published.count) return null;
     return campaign.slug;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }

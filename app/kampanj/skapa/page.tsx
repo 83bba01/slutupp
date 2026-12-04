@@ -1,3 +1,7 @@
+import { CampaignAddress } from '../../../components/campaign-map';
+import { campaignLinkFields, campaignLinkLabels, readCampaignLinks } from '../../../lib/campaign-fields';
+import { prepareCampaignImage } from '../../../lib/campaign-image';
+import { normalizeSwishNumber } from '../../../lib/swish';
 import { notFound, redirect } from 'next/navigation';
 import { requestCampaignPublication } from '../../../lib/campaigns';
 import { sendCampaignPublicationEmail } from '../../../lib/mail';
@@ -20,16 +24,27 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
     const body = value('body');
     const email = value('email').toLowerCase();
     const locationAddress = value('locationAddress');
+    const links = readCampaignLinks(form);
+    const swish = value('swishPhoneNumber');
+    const swishPhoneNumber = swish ? normalizeSwishNumber(swish) : null;
+    const upload = form.get('image');
     const categoryIds = [...new Set(form.getAll('categories').map(Number))];
     if (!title || title.length > 191 || !organizerName || organizerName.length > 191 ||
       !recipient || recipient.length > 191 || !body || body.length > 10000 ||
       email.length > 254 || !/^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(email) ||
-      locationAddress.length > 512 ||
+      locationAddress.length > 512 || !links || (swish && !swishPhoneNumber) ||
       !categoryIds.length || !categoryIds.every(id => Number.isSafeInteger(id) && id > 0)) {
       redirect('/kampanj/skapa?status=invalid');
     }
+    const image = upload instanceof File && upload.size ? await prepareCampaignImage(upload).catch(() => null) : undefined;
+    if (image === null) redirect('/kampanj/skapa?status=image-invalid');
     try {
-      await requestCampaignPublication({ title, organizerName, recipient, body, categoryIds, visibility: form.get('visibility') === 'hidden' ? 'hidden' : 'public', locationAddress: locationAddress || undefined }, email, sendCampaignPublicationEmail);
+      await requestCampaignPublication({
+        title, organizerName, recipient, body, categoryIds, ...links, image,
+        initialStatus: form.get('status') === 'closed' ? 'closed' : 'published',
+        visibility: form.get('visibility') === 'hidden' ? 'hidden' : 'public',
+        locationAddress: locationAddress || undefined, swishPhoneNumber: swishPhoneNumber ?? undefined,
+      }, email, sendCampaignPublicationEmail);
     } catch {
       redirect('/kampanj/skapa?status=failed');
     }
@@ -40,11 +55,12 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
     <h1>Skapa testkampanj</h1>
     {status && <p role="status">{status === 'sent' ? 'Öppna bekräftelsemejlet för att godkänna och publicera kampanjen.'
       : status === 'invalid' ? 'Kontrollera alla fält och välj minst en kategori.'
-      : 'Det gick inte att skicka ett godkännandemejl. Vänta en minut och försök igen.'}</p>}
+      : status === 'image-invalid' ? 'Välj en giltig JPEG-, PNG- eller WebP-bild på högst 4 MB.'
+      : 'Kampanjen kunde inte förberedas eller godkännandemejlet kunde inte skickas. Försök igen.'}</p>}
     <form action={create}>
       <label>Din e-postadress<input type="email" name="email" autoComplete="email" maxLength={254} required /></label>
       <label>Rubrik<input name="title" maxLength={191} required /></label>
-      <label>Platsens adress (frivilligt)<input name="locationAddress" maxLength={512} placeholder="Sveavägen 10, Stockholm" /></label>
+      <CampaignAddress value="" />
       <label>Vem står bakom kampanjen?<input name="organizer" maxLength={191} required /></label>
       <label>Vem riktar sig kampanjen till?<input name="recipient" maxLength={191} required /></label>
       <label>Kampanjtext<textarea name="body" maxLength={10000} required /></label>
@@ -52,6 +68,15 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
         {categories.map(category => <label key={category.id}><input type="checkbox" name="categories" value={category.id} /> {category.name}</label>)}
       </fieldset>
       <label>Synlighet<select name="visibility"><option value="public">Publik</option><option value="hidden">Endast med länk</option></select></label>
+      <label>Status efter godkännande<select name="status"><option value="published">Öppen</option><option value="closed">Stängd</option></select></label>
+      <label>Kampanjbild (frivilligt)<input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+      <label>Swish-nummer (frivilligt)<input name="swishPhoneNumber" type="tel" maxLength={30} /></label>
+      <details>
+        <summary>Kampanjens länkar</summary>
+        {campaignLinkFields.map(field => <label key={field}>{campaignLinkLabels[field][0]}
+          <input name={field} type="url" maxLength={2048} placeholder="https://" />
+        </label>)}
+      </details>
       <button type="submit">Skicka godkännandemejl</button>
     </form>
   </main>;

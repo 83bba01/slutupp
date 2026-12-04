@@ -1,14 +1,15 @@
+import { campaignLinkFields, readCampaignLinks } from '../../../../lib/campaign-fields';
 import { CampaignAddress } from '../../../../components/campaign-map';
 import { checkMapAddress } from '../../../../lib/google-maps';
 import QRCode from 'qrcode';
 import { CampaignSharing, SwishNumber } from '../../../../components/campaign-sharing';
-import { archiveCampaign, requestSignatures, setCampaignImage } from '../../../../lib/campaign-tools';
+import { adminLogout, archiveCampaign, requestSignatures, setCampaignImage } from '../../../../lib/campaign-tools';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
-  isCampaignAdmin, editCampaign, editableFields, campaignLinkFields, saveCampaignLinks, saveCampaignText, removeEditor, requestManagement, requestOwnerAction, revokeSession, saveAdminSwish,
-  sessionAccess, sessionCookie, validEmail, type EditFields, type CampaignLinks,
+  isCampaignAdmin, editCampaign, editableFields, adminCookie, saveCampaignLinks, removeEditor, requestManagement, requestOwnerAction, revokeSession, saveAdminSwish,
+  sessionAccess, sessionCookie, validEmail, type EditFields,
 } from '../../../../lib/campaign-access';
 import { db } from '../../../../lib/db';
 import { normalizeSwishNumber } from '../../../../lib/swish';
@@ -25,7 +26,10 @@ const labels: Record<string, string> = {
 };
 
 const formValue = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
-const readSession = async (slug: string) => (await cookies()).get(sessionCookie(slug))?.value ?? '';
+const readSession = async (slug: string) => {
+  const jar = await cookies();
+  return jar.get(adminCookie)?.value ?? jar.get(sessionCookie(slug))?.value ?? '';
+};
 
 export default async function ManagePage({ params, searchParams }: {
   params: Promise<{ slug: string }>; searchParams: Promise<{ status?: string; historik?: string }>;
@@ -66,22 +70,10 @@ export default async function ManagePage({ params, searchParams }: {
     redirect(path + (saved ? '?status=saved' : '?status=invalid'));
   }
 
-  async function saveText(form: FormData) {
-    'use server';
-    const body = formValue(form, 'body');
-    if (!body || body.length > 10000) redirect(path + '?status=invalid#kampanjtext');
-    const saved = await saveCampaignText(slug, await readSession(slug), body);
-    redirect(path + (saved ? '?status=saved' : '?status=invalid') + '#kampanjtext');
-  }
-
   async function saveLinks(form: FormData) {
     'use server';
-    const links = Object.fromEntries(campaignLinkFields.map(field => [field, formValue(form, field) || null])) as CampaignLinks;
-    const validLink = (value: string | null) => {
-      if (!value) return true;
-      try { return value.length <= 2048 && new URL(value).protocol === 'https:'; } catch { return false; }
-    };
-    if (!Object.values(links).every(validLink)) redirect(path + '?status=links-invalid#kampanjlankar');
+    const links = readCampaignLinks(form);
+    if (!links) redirect(path + '?status=links-invalid#kampanjlankar');
     const saved = await saveCampaignLinks(slug, await readSession(slug), links);
     redirect(path + (saved ? '?status=links-saved' : '?status=links-invalid') + '#kampanjlankar');
   }
@@ -144,6 +136,7 @@ export default async function ManagePage({ params, searchParams }: {
 
   async function logout() {
     'use server';
+    if ((await cookies()).has(adminCookie)) await adminLogout();
     await revokeSession(slug, await readSession(slug));
     (await cookies()).delete(sessionCookie(slug));
     redirect(path);
@@ -171,6 +164,7 @@ export default async function ManagePage({ params, searchParams }: {
     db().campaignChange.findMany({ where: { campaignId: access.campaign.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (historyPage - 1) * 50, take: 51 }),
   ]);
   const owner = access.role === 'owner';
+  const canManageAccess = owner || access.isAdmin;
   const shareUrl = new URL('/s/' + campaign.shortCode, process.env.APP_URL ?? 'https://tstv2.slutupp.se').toString();
   const shareQr = await QRCode.toDataURL(shareUrl, { width: 320, margin: 3 });
 
@@ -197,13 +191,7 @@ export default async function ManagePage({ params, searchParams }: {
         <button>Spara länkar</button>
       </form>
     </details>
-    {access.role === 'admin' ? <section id="kampanjtext">
-      <h2>Kampanjtext</h2>
-      <form action={saveText}>
-        <label>Kampanjtext<textarea name="body" defaultValue={campaign.body} maxLength={10000} rows={8} required /></label>
-        <button>Spara kampanjtext</button>
-      </form>
-    </section> : <section>
+    <section>
       <h2>Redigera kampanj</h2>
       <form action={save}>
         {editableFields.filter(field => field !== 'locationAddress').map(field => <label key={field}>{labels[field]}
@@ -217,13 +205,13 @@ export default async function ManagePage({ params, searchParams }: {
           <input type="checkbox" name="categories" value={category.id}
             defaultChecked={campaign.categories.some(link => link.categoryId === category.id)} /> {category.name}
         </label>)}</fieldset>
-        {owner && <>
+        {canManageAccess && <>
           <label>Status<select name="status" defaultValue={campaign.status}><option value="published">Öppen</option><option value="closed">Stängd</option></select></label>
           <label>Synlighet<select name="visibility" defaultValue={campaign.visibility}><option value="public">Publik</option><option value="hidden">Endast med länk</option></select></label>
         </>}
         <button>Spara ändringar</button>
       </form>
-    </section>}
+    </section>
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
     <section>
       <h2>Kampanjbild</h2>
@@ -246,9 +234,9 @@ export default async function ManagePage({ params, searchParams }: {
     </section>}
     <section>
       <h2>Avancerade inställningar</h2>
-      {owner && <>
+      {canManageAccess && <>
         <h3>Kampanjåtkomst</h3>
-        <p>Ägare: {access.email}</p>
+        <p>Ägare: {access.campaign.owner.email}</p>
         <form action={changeAccess}>
           <label>Redaktörens e-postadress<input name="value" type="email" required maxLength={254} /></label>
           <button name="purpose" value="invite">Skicka inbjudan</button>

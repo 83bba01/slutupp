@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Campaign, Prisma } from '../generated/prisma/client';
+import { campaignLinkFields, type CampaignLinks } from './campaign-fields';
 import { db } from './db';
 import { sendMail } from './mail';
 import { generateSwishQr } from './swish';
@@ -46,7 +47,13 @@ export async function sessionAccess(slug: string, token: string, store: Store = 
     campaign = await store.campaign.findUniqueOrThrow({ where: { slug }, select: campaignSelect });
   }
   const credential = await store.campaignCredential.findUnique({ where: { hash: digest(token) } });
-  if (!credential || credential.campaignId !== campaign.id || credential.purpose !== 'session' || credential.expiresAt <= new Date()) return null;
+  if (!credential || credential.expiresAt <= new Date()) return null;
+  if ((credential.purpose === 'admin-session' || (credential.purpose === 'session' && credential.campaignId !== campaign.id)) &&
+      isCampaignAdmin(credential.email) &&
+      (campaign.status === 'published' || campaign.status === 'closed')) {
+    return { campaign, email: credential.email, role: 'admin' as const, isAdmin: true };
+  }
+  if (credential.purpose !== 'session' || credential.campaignId !== campaign.id) return null;
   const access = await role(store, campaign, credential.email);
   return access ? { campaign, email: credential.email, role: access, isAdmin: isCampaignAdmin(credential.email) } : null;
 }
@@ -103,7 +110,7 @@ export async function requestManagement(slug: string, email: string, send?: type
 export async function requestOwnerAction(slug: string, session: string, purpose: 'invite' | 'swish' | 'owner-change', value: string, send?: typeof sendMail) {
   const entry = await transaction(async tx => {
     const access = await sessionAccess(slug, session, tx, true);
-    if (!access || (access.role !== 'owner' && !(access.isAdmin && purpose === 'owner-change'))) return null;
+    if (!access || (access.role !== 'owner' && !access.isAdmin)) return null;
     const { campaign } = access;
     const email = campaign.owner.email;
     if (purpose === 'invite') {
@@ -114,7 +121,7 @@ export async function requestOwnerAction(slug: string, session: string, purpose:
       });
       if (editor.acceptedAt) return null;
       const invitation = await link(tx, campaign.id, value, 'invite');
-      if (invitation) await logChange(tx, campaign.id, email, 'invitation', null, value);
+      if (invitation) await logChange(tx, campaign.id, access.email, 'invitation', null, value);
       return invitation;
     }
     if (purpose === 'owner-change' && value === email) return null;
@@ -127,7 +134,7 @@ export async function requestOwnerAction(slug: string, session: string, purpose:
 export async function removeEditor(slug: string, session: string, email: string) {
   await transaction(async tx => {
     const access = await sessionAccess(slug, session, tx, true);
-    if (access?.role !== 'owner') return;
+    if (!access || (access.role !== 'owner' && !access.isAdmin)) return;
     const campaignId = access.campaign.id;
     const removed = await tx.campaignEditor.deleteMany({ where: { campaignId, email } });
     if (!removed.count) return;
@@ -202,10 +209,7 @@ export async function redeemLink(token: string, generateQr = generateSwishQr, se
 }
 
 export const editableFields = ['title', 'organizerName', 'recipient', 'body', 'locationAddress'] as const;
-export const campaignLinkFields = ['facebookPageUrl', 'facebookGroupUrl', 'instagramUrl', 'whatsappGroupUrl',
-  'telegramGroupUrl', 'signalGroupUrl', 'websiteUrl'] as const;
 export type EditFields = Pick<Campaign, typeof editableFields[number]>;
-export type CampaignLinks = Pick<Campaign, typeof campaignLinkFields[number]>;
 
 export async function saveCampaignLinks(slug: string, session: string, links: CampaignLinks) {
   return transaction(async tx => {
@@ -225,28 +229,13 @@ export async function saveCampaignLinks(slug: string, session: string, links: Ca
   });
 }
 
-export async function saveCampaignText(slug: string, session: string, body: string) {
-  return transaction(async tx => {
-    const access = await sessionAccess(slug, session, tx, true);
-    if (!access || access.role !== 'admin') return false;
-    const campaign = await tx.campaign.findUniqueOrThrow({
-      where: { id: access.campaign.id },
-      select: { body: true },
-    });
-    if (campaign.body !== body) {
-      await tx.campaign.update({ where: { id: access.campaign.id }, data: { body } });
-      await logChange(tx, access.campaign.id, access.email, 'body', campaign.body, body);
-    }
-    return true;
-  });
-}
-
 export async function editCampaign(slug: string, session: string, data: EditFields, categoryIds: number[], ownerData: {
   status: 'published' | 'closed'; visibility: 'public' | 'hidden';
 }) {
   return transaction(async tx => {
     const access = await sessionAccess(slug, session, tx, true);
-    if (!access || access.role === 'admin') return false;
+    if (!access) return false;
+    const canChangeStatus = access.role === 'owner' || access.isAdmin;
     const campaignId = access.campaign.id;
     const previous = await tx.campaign.findUniqueOrThrow({
       where: { id: campaignId }, include: { categories: { include: { category: true } } },
@@ -256,7 +245,7 @@ export async function editCampaign(slug: string, session: string, data: EditFiel
     const previousCategories = previous.categories.map(item => item.category.name).sort().join(', ');
     const nextCategories = categories.map(item => item.name).sort().join(', ');
     const changes: Partial<Record<typeof editableFields[number] | 'status' | 'visibility', string | null>> = {
-      ...data, ...(access.role === 'owner' ? ownerData : {}),
+      ...data, ...(canChangeStatus ? ownerData : {}),
     };
     for (const [field, value] of Object.entries(changes)) {
       const oldValue = previous[field as keyof typeof changes];
@@ -269,7 +258,7 @@ export async function editCampaign(slug: string, session: string, data: EditFiel
     }
     await tx.campaign.update({ where: { id: campaignId }, data: {
       ...changes,
-      ...(access.role === 'owner' && previous.status !== ownerData.status ? { closedAt: ownerData.status === 'closed' ? new Date() : null } : {}),
+      ...(canChangeStatus && previous.status !== ownerData.status ? { closedAt: ownerData.status === 'closed' ? new Date() : null } : {}),
     } as Prisma.CampaignUpdateInput });
     return true;
   });

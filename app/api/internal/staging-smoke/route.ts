@@ -3,7 +3,7 @@ import { createCommentReport } from '../../../../lib/comment-reports';
 import { readFile } from 'node:fs/promises';
 import nodemailer from 'nodemailer';
 import { confirmCampaignPublication, matchesKey, publishCampaign, requestCampaignPublication } from '../../../../lib/campaigns';
-import { createCampaignSession, redeemLink, removeEditor, requestManagement, requestOwnerAction, sessionAccess } from '../../../../lib/campaign-access';
+import { createCampaignSession, editCampaign, redeemLink, removeEditor, requestManagement, requestOwnerAction, sessionAccess } from '../../../../lib/campaign-access';
 import { archiveCampaign, requestSignatures, setCampaignImage } from '../../../../lib/campaign-tools';
 import { db } from '../../../../lib/db';
 import { campaignPublicationEmail, confirmationEmail } from '../../../../lib/mail';
@@ -35,9 +35,10 @@ export async function POST(request: Request) {
   const mail = nodemailer.createTransport({ jsonTransport: true });
   const { categoryIds, title, organizerName, recipient, body } = input;
   const locationAddress = 'Sveavägen 10, Stockholm';
+  const websiteUrl = 'https://example.invalid/campaign';
   let publicationToken: string | null = null;
   const campaign = await requestCampaignPublication(
-    { categoryIds, title, organizerName, recipient, body, locationAddress },
+    { categoryIds, title, organizerName, recipient, body, locationAddress, websiteUrl, initialStatus: 'closed' },
     'staging-smoke@example.invalid',
     async (email, title, token) => {
       const result = await mail.sendMail(campaignPublicationEmail(email, title, token));
@@ -64,6 +65,14 @@ export async function POST(request: Request) {
         }) !== campaign.slug ||
         (await sessionAccess(campaign.slug, publicationSession))?.role !== 'owner') {
       throw new Error('Campaign publication must create an owner session');
+    }
+    const published = await db().campaign.findUniqueOrThrow({ where: { id: campaign.id } });
+    if (published.status !== 'closed' || !published.closedAt || published.websiteUrl !== websiteUrl) {
+      throw new Error('Campaign creation must preserve the initial status and links');
+    }
+    if (!await editCampaign(campaign.slug, publicationSession, { title, organizerName, recipient, body, locationAddress },
+        categoryIds, { status: 'published', visibility: 'hidden' })) {
+      throw new Error('Campaign owner could not reopen the campaign');
     }
     await confirmCampaignPublication(publicationToken, async () => {
       throw new Error('Reused publication link must not create another session');

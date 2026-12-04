@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
-import sharp from 'sharp';
+import { prepareCampaignImage } from './campaign-image';
+import type { CampaignLinks } from './campaign-fields';
 import { adminCookie, isCampaignAdmin, lock, logChange, sessionAccess, sessionCookie, transaction } from './campaign-access';
 import { db } from './db';
 import { sendMail } from './mail';
@@ -31,9 +32,9 @@ export async function adminLogout() {
   jar.delete(adminCookie);
 }
 
-export async function updateAdminCampaign(slug: string, settings: {
+export async function updateAdminCampaign(slug: string, settings: CampaignLinks & {
   title: string; organizerName: string; recipient: string; body: string;
-  facebookPageUrl: string | null; facebookGroupUrl: string | null; whatsappGroupUrl: string | null; telegramGroupUrl: string | null;
+  locationAddress: string | null;
   visibility: 'public' | 'hidden'; status: 'published' | 'closed';
 }, categoryIds: number[]) {
   const access = await adminAccess();
@@ -47,6 +48,7 @@ export async function updateAdminCampaign(slug: string, settings: {
     const campaign = await tx.campaign.findUniqueOrThrow({
       where: { id: found.id }, select: { title: true, organizerName: true, recipient: true, body: true,
         facebookPageUrl: true, facebookGroupUrl: true, whatsappGroupUrl: true, telegramGroupUrl: true,
+        instagramUrl: true, signalGroupUrl: true, websiteUrl: true, locationAddress: true,
         visibility: true, status: true, categories: { select: { category: { select: { id: true, name: true } } } } },
     });
     if (campaign.status === 'archived' || campaign.status === 'draft') return false;
@@ -85,9 +87,7 @@ export async function archiveCampaign(slug: string, session: string) {
 export async function setCampaignImage(slug: string, session: string, file: File | null) {
   const access = await sessionAccess(slug, session);
   if (!access) return false;
-  if (file && (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 4 * 1024 * 1024)) return false;
-  const content = file ? await sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 24000000 })
-    .rotate().resize(1600, 1200, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer() : null;
+  const content = file ? await prepareCampaignImage(file) : null;
   return transaction(async tx => {
     const current = await sessionAccess(slug, session, tx, true);
     if (!current) return false;

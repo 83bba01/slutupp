@@ -1,19 +1,13 @@
+import { cookies } from 'next/headers';
+import { campaignLinkFields, campaignLinkLabels, readCampaignLinks } from '../../../../lib/campaign-fields';
+import { removeEditor, requestOwnerAction, saveAdminSwish, validEmail } from '../../../../lib/campaign-access';
+import { normalizeSwishNumber } from '../../../../lib/swish';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { adminAccess, updateAdminCampaign } from '../../../../lib/campaign-tools';
+import { adminAccess, setCampaignImage, updateAdminCampaign } from '../../../../lib/campaign-tools';
 import { db } from '../../../../lib/db';
 
 export const dynamic = 'force-dynamic';
-
-const socialFields = {
-  facebookPageUrl: 'Facebook page',
-  facebookGroupUrl: 'Facebook group',
-  whatsappGroupUrl: 'WhatsApp group',
-  telegramGroupUrl: 'Telegram group',
-} as const;
-type SocialField = keyof typeof socialFields;
-const socialKeys = Object.keys(socialFields) as SocialField[];
-
 
 export default async function CampaignSettings({ params, searchParams }: {
   params: Promise<{ slug: string }>; searchParams: Promise<{ status?: string }>;
@@ -26,6 +20,9 @@ export default async function CampaignSettings({ params, searchParams }: {
     db().campaign.findUnique({
       where: { slug }, select: { title: true, body: true, organizerName: true, recipient: true, status: true,
         facebookPageUrl: true, facebookGroupUrl: true, whatsappGroupUrl: true, telegramGroupUrl: true,
+        instagramUrl: true, signalGroupUrl: true, websiteUrl: true, locationAddress: true,
+        swishPhoneNumber: true, image: { select: { campaignId: true } }, owner: { select: { email: true } },
+        editors: { orderBy: { email: 'asc' }, select: { email: true, acceptedAt: true } },
         visibility: true, categories: { select: { categoryId: true } } },
     }),
     db().category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
@@ -40,40 +37,107 @@ export default async function CampaignSettings({ params, searchParams }: {
     const organizerName = read('organizerName');
     const recipient = read('recipient');
     const body = read('body');
-    const links = Object.fromEntries(socialKeys.map(field => [field, read(field) || null])) as Record<SocialField, string | null>;
-    const validLinks = Object.values(links).every(value => {
-      if (!value) return true;
-      try { return value.length <= 2048 && new URL(value).protocol === 'https:'; } catch { return false; }
-    });
+    const links = readCampaignLinks(form);
+    const locationAddress = read('locationAddress');
     const status = read('status');
     const visibility = read('visibility');
     const categories = [...new Set(form.getAll('categories').map(Number))];
     if (!title || title.length > 191 || !organizerName || organizerName.length > 191 ||
-        !recipient || recipient.length > 191 || !body || body.length > 10000 || !validLinks ||
+        !recipient || recipient.length > 191 || !body || body.length > 10000 || !links || locationAddress.length > 512 ||
         (status !== 'published' && status !== 'closed') || (visibility !== 'public' && visibility !== 'hidden') ||
         !categories.length || !categories.every(id => Number.isSafeInteger(id) && id > 0)) redirect(path + '?status=invalid');
-    const saved = await updateAdminCampaign(slug, { title, organizerName, recipient, body, status, visibility, ...links }, categories);
+    const saved = await updateAdminCampaign(slug, { title, organizerName, recipient, body, status, visibility, locationAddress: locationAddress || null, ...links }, categories);
     redirect(path + (saved ? '?status=saved' : '?status=invalid'));
+  }
+
+  async function saveAdditional(form: FormData) {
+    'use server';
+    const admin = await adminAccess();
+    if (!admin) redirect('/admin/login');
+    const session = (await cookies()).get(admin.name)?.value ?? '';
+    const action = form.get('action');
+    const value = String(form.get('value') ?? '').trim();
+    let result = 'invalid';
+    try {
+      if (action === 'swish') {
+        const number = value ? normalizeSwishNumber(value) : null;
+        if ((!value || number) && await saveAdminSwish(slug, session, number)) result = 'saved';
+      } else if (action === 'image' || action === 'remove-image') {
+        const image = form.get('image');
+        if (action === 'remove-image' || (image instanceof File && image.size)) {
+          if (await setCampaignImage(slug, session, action === 'remove-image' ? null : image as File)) result = 'saved';
+        }
+      } else if (validEmail(value)) {
+        const email = value.toLowerCase();
+        if (action === 'invite' || action === 'owner-change') {
+          await requestOwnerAction(slug, session, action, email);
+          result = 'email-requested';
+        } else if (action === 'remove-editor') {
+          await removeEditor(slug, session, email);
+          result = 'saved';
+        }
+      }
+    } catch {
+      result = 'invalid';
+    }
+    redirect(path + '?status=' + result);
   }
 
   return <main>
     <p><Link href="/admin/campaigns">Back to campaigns</Link></p>
     <h1>Edit campaign settings</h1>
-    {status && <p role="status">{status === 'saved' ? 'Campaign settings saved.' : 'The settings could not be saved. Check the fields and select at least one category.'}</p>}
+    {status && <p role="status">{status === 'saved' ? 'Campaign settings saved.' : status === 'email-requested' ? 'An email will be sent if the requested change is available.' : 'The settings could not be saved. Check the fields and try again.'}</p>}
     <form action={save}>
       <label>Title<input name="title" defaultValue={campaign.title} required maxLength={191} /></label>
       <label>Organizer<input name="organizerName" defaultValue={campaign.organizerName} required maxLength={191} /></label>
       <label>Recipient<input name="recipient" defaultValue={campaign.recipient} required maxLength={191} /></label>
       <label>Campaign text<textarea name="body" defaultValue={campaign.body} required maxLength={10000} rows={8} /></label>
+      <label>Location address<input name="locationAddress" maxLength={512} defaultValue={campaign.locationAddress ?? ''} /></label>
       <label>Status<select name="status" defaultValue={campaign.status}><option value="published">Published</option><option value="closed">Closed</option></select></label>
       <label>Visibility<select name="visibility" defaultValue={campaign.visibility}><option value="public">Public</option><option value="hidden">Only with link</option></select></label>
       <fieldset><legend>Categories</legend>{categories.map(category => <label key={category.id}>
         <input type="checkbox" name="categories" value={category.id} defaultChecked={campaign.categories.some(link => link.categoryId === category.id)} /> {category.name}
       </label>)}</fieldset>
-      <fieldset><legend>Campaign links</legend>{socialKeys.map(field => <label key={field}>{socialFields[field]}
+      <details><summary>Campaign links</summary>{campaignLinkFields.map(field => <label key={field}>{campaignLinkLabels[field][1]}
         <input type="url" name={field} maxLength={2048} defaultValue={campaign[field] ?? ''} placeholder="https://" />
-      </label>)}</fieldset>
+      </label>)}</details>
       <button>Save settings</button>
     </form>
+    <section>
+      <h2>Campaign image</h2>
+      {campaign.image && <img className="campaign-cover" alt="Campaign image" src={'/kampanj/' + encodeURIComponent(slug) + '/bild'} />}
+      <form action={saveAdditional}>
+        <label>Choose image<input type="file" name="image" accept="image/jpeg,image/png,image/webp" /></label>
+        <button name="action" value="image">Save image</button>
+        {campaign.image && <button name="action" value="remove-image">Remove image</button>}
+      </form>
+    </section>
+    <section>
+      <h2>Swish</h2>
+      <form action={saveAdditional}>
+        <label>Swish number<input type="tel" name="value" maxLength={30} defaultValue={campaign.swishPhoneNumber ?? ''} /></label>
+        <small>Clear the field to remove Swish from the campaign.</small>
+        <button name="action" value="swish">Save Swish</button>
+      </form>
+    </section>
+    <section>
+      <h2>Campaign access</h2>
+      <p>Owner: {campaign.owner.email}</p>
+      <form action={saveAdditional}>
+        <label>New owner email<input name="value" type="email" required maxLength={254} /></label>
+        <button name="action" value="owner-change">Request ownership transfer</button>
+      </form>
+      <form action={saveAdditional}>
+        <label>Editor email<input name="value" type="email" required maxLength={254} /></label>
+        <button name="action" value="invite">Invite editor</button>
+      </form>
+      <ul>{campaign.editors.map(editor => <li key={editor.email}>
+        {editor.email} · {editor.acceptedAt ? 'Active' : 'Pending'}
+        <form action={saveAdditional}>
+          <input name="value" type="hidden" value={editor.email} />
+          <button name="action" value="remove-editor">Remove access</button>
+        </form>
+      </li>)}</ul>
+    </section>
   </main>;
 }
