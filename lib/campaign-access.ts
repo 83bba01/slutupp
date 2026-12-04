@@ -4,9 +4,9 @@ import { db } from './db';
 import { sendMail } from './mail';
 import { generateSwishQr } from './swish';
 
-type Purpose = 'manage' | 'invite' | 'swish' | 'owner-change' | 'owner-accept';
+type Purpose = 'manage' | 'invite' | 'swish' | 'owner-change' | 'owner-accept' | 'admin';
 type Store = Prisma.TransactionClient;
-const transaction = <T>(run: (store: Store) => Promise<T>) =>
+export const transaction = <T>(run: (store: Store) => Promise<T>) =>
   db().$transaction(run, { isolationLevel: 'ReadCommitted' });
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 const newToken = () => randomBytes(32).toString('base64url');
@@ -18,13 +18,13 @@ const campaignSelect = {
 } satisfies Prisma.CampaignSelect;
 type CampaignAccess = Prisma.CampaignGetPayload<{ select: typeof campaignSelect }>;
 
-function isCampaignAdmin(email: string) {
+export function isCampaignAdmin(email: string) {
   const admins = process.env.SLUTUPP_STAGING === '1' ? process.env.CAMPAIGN_ADMIN_EMAILS?.split(',').map(value => value.trim().toLowerCase()) : undefined;
   return admins?.includes(email) ?? false;
 }
 
 async function role(store: Store, campaign: CampaignAccess, email: string) {
-  if (campaign.status === 'draft') return null;
+  if (campaign.status === 'draft' || campaign.status === 'archived') return null;
   if (campaign.owner.email === email) return 'owner' as const;
   const editor = await store.campaignEditor.findUnique({ where: { campaignId_email: { campaignId: campaign.id, email } } });
   if (editor?.acceptedAt) return 'editor' as const;
@@ -72,16 +72,16 @@ async function link(store: Store, campaignId: string, email: string, purpose: Pu
 type MailLink = NonNullable<Awaited<ReturnType<typeof link>>>;
 async function deliver(entry: MailLink | null, send: typeof sendMail = sendMail) {
   if (!entry) return;
-  const url = new URL('/kampanj/atkomst', process.env.APP_URL ?? 'https://tstv2.slutupp.se');
+  const url = new URL(entry.purpose === 'admin' ? '/admin/login' : '/kampanj/atkomst', process.env.APP_URL ?? 'https://tstv2.slutupp.se');
   url.searchParams.set('token', entry.token);
   const subject = {
-    manage: 'Hantera din kampanj på SlutUpp', invite: 'Inbjudan till en kampanj på SlutUpp',
+    admin: 'Sign in to SlutUpp administration', manage: 'Hantera din kampanj på SlutUpp', invite: 'Inbjudan till en kampanj på SlutUpp',
     swish: 'Bekräfta nytt Swish-nummer', 'owner-change': 'Bekräfta ändring av ägarens e-postadress',
     'owner-accept': 'Verifiera din nya ägaradress på SlutUpp',
   }[entry.purpose];
   try {
     await send({ from: process.env.MAIL_FROM ?? 'SlutUpp <noreply@tstv2.slutupp.se>', to: entry.email,
-      subject, text: `${subject}. Öppna länken och godkänn på sidan.\n\n${url}\n\nLänken kan användas en gång.` });
+      subject, text: entry.purpose === 'admin' ? `${subject}. Open this single-use link:\n\n${url}` : `${subject}. Öppna länken och godkänn på sidan.\n\n${url}\n\nLänken kan användas en gång.` });
   } catch (error) {
     await db().campaignCredential.deleteMany({ where: { hash: digest(entry.token) } });
     throw error;
@@ -144,14 +144,14 @@ export async function revokeSession(slug: string, token: string) {
 export async function inspectLink(token: string) {
   if (!validToken(token)) return null;
   return db().campaignCredential.findFirst({
-    where: { hash: digest(token), expiresAt: { gt: new Date() }, purpose: { not: 'session' } },
-    include: { campaign: { select: { title: true, slug: true, shortCode: true } } },
+    where: { hash: digest(token), expiresAt: { gt: new Date() }, purpose: { notIn: ['session', 'admin-session', 'admin'] }, campaign: { status: { not: 'archived' } } },
+    include: { campaign: { select: { title: true, slug: true, shortCode: true, status: true } } },
   });
 }
 
 export async function redeemLink(token: string, generateQr = generateSwishQr, send?: typeof sendMail) {
   const initial = await inspectLink(token);
-  if (!initial) return null;
+  if (!initial || initial.campaign.status === 'archived') return null;
   const message = initial.purpose === 'swish' ? Array.from('Donation SlutUpp: ' + initial.campaign.title).slice(0, 50).join('') : null;
   const qr = message && initial.value && initial.value !== '-' ? await generateQr(initial.value, message) : null;
 
@@ -161,7 +161,7 @@ export async function redeemLink(token: string, generateQr = generateSwishQr, se
     const entry = await tx.campaignCredential.findUnique({ where: { hash: initial.hash } });
     if (!entry || entry.expiresAt <= new Date()) return null;
     const campaign = await tx.campaign.findUniqueOrThrow({ where: { id: campaignId }, select: campaignSelect });
-    if (campaign.status === 'draft') return null;
+    if (campaign.status === 'draft' || campaign.status === 'archived') return null;
     const { email, purpose, value } = entry;
 
     if (purpose === 'invite') {
@@ -271,5 +271,35 @@ export async function saveAdminSwish(slug: string, session: string, number: stri
     await writeSwish(tx, current.campaign.id, current.email, number, qr, message);
     await tx.campaignCredential.deleteMany({ where: { campaignId: current.campaign.id, purpose: 'swish' } });
     return true;
+  });
+}
+
+export const adminCookie = 'slutupp-admin';
+
+export async function requestAdminAccess(email: string) {
+  if (!isCampaignAdmin(email)) return;
+  const entry = await transaction(async tx => {
+    const anchor = await tx.campaign.findFirst({ select: { id: true }, orderBy: { id: 'asc' } });
+    if (!anchor) return null;
+    await lock(tx, anchor.id);
+    return link(tx, anchor.id, email, 'admin');
+  });
+  await deliver(entry);
+}
+
+export async function redeemAdminAccess(token: string) {
+  if (!validToken(token)) return null;
+  return transaction(async tx => {
+    const hash = digest(token);
+    const entry = await tx.campaignCredential.findUnique({ where: { hash } });
+    if (!entry || entry.purpose !== 'admin' || !isCampaignAdmin(entry.email)) return null;
+    const consumed = await tx.campaignCredential.deleteMany({ where: { hash, expiresAt: { gt: new Date() } } });
+    if (!consumed.count) return null;
+    const session = newToken();
+    await tx.campaignCredential.create({ data: {
+      campaignId: entry.campaignId, email: entry.email, purpose: 'admin-session',
+      hash: digest(session), expiresAt: new Date(Date.now() + 7200000),
+    } });
+    return session;
   });
 }

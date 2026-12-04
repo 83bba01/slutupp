@@ -1,3 +1,6 @@
+import QRCode from 'qrcode';
+import { CampaignSharing, SwishNumber } from '../../../../components/campaign-sharing';
+import { archiveCampaign, requestSignatures, setCampaignImage } from '../../../../lib/campaign-tools';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -16,7 +19,7 @@ const labels: Record<string, string> = {
   instagramUrl: 'Instagram', telegramGroupUrl: 'Telegram-grupp', whatsappGroupUrl: 'WhatsApp-grupp',
   signalGroupUrl: 'Signal-grupp', websiteUrl: 'Hemsida', categories: 'Kategorier', status: 'Status',
   visibility: 'Synlighet', invitation: 'Inbjudan skickad', invitationAccepted: 'Inbjudan accepterad',
-  accessRemoved: 'Åtkomst borttagen', swishPhoneNumber: 'Swish-nummer', ownerEmail: 'Ägarens e-postadress',
+  image: 'Kampanjbild', accessRemoved: 'Åtkomst borttagen', swishPhoneNumber: 'Swish-nummer', ownerEmail: 'Ägarens e-postadress',
 };
 
 const formValue = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
@@ -89,6 +92,31 @@ export default async function ManagePage({ params, searchParams }: {
     redirect(path + '?status=requested-owner');
   }
 
+  async function archive(form: FormData) {
+    'use server';
+    if (formValue(form, 'confirmation') !== 'RADERA') redirect(path + '?status=archive-confirm');
+    if (!await archiveCampaign(slug, await readSession(slug))) redirect(path + '?status=invalid');
+    (await cookies()).delete(sessionCookie(slug));
+    redirect('/kampanjer?status=archived');
+  }
+
+  async function saveImage(form: FormData) {
+    'use server';
+    const uploaded = form.get('image');
+    const remove = form.get('intent') === 'remove';
+    if (!remove && (!(uploaded instanceof File) || !uploaded.size)) redirect(path + '?status=image-invalid');
+    const saved = await setCampaignImage(slug, await readSession(slug), remove ? null : uploaded as File).catch(() => false);
+    redirect(path + (saved ? '?status=saved' : '?status=image-invalid'));
+  }
+
+  async function requestExport(form: FormData) {
+    'use server';
+    const message = formValue(form, 'message');
+    if (!message || message.length > 2000) redirect(path + '?status=invalid');
+    const result = await requestSignatures(slug, await readSession(slug), message);
+    redirect(path + '?status=' + (result === 'denied' ? 'invalid' : 'signatures-' + result));
+  }
+
   async function logout() {
     'use server';
     await revokeSession(slug, await readSession(slug));
@@ -110,7 +138,7 @@ export default async function ManagePage({ params, searchParams }: {
       where: { id: access.campaign.id },
       select: {
         ...Object.fromEntries(editableFields.map(field => [field, true])) as Record<typeof editableFields[number], true>,
-        status: true, visibility: true, swishPhoneNumber: true,
+        status: true, visibility: true, swishPhoneNumber: true, shortCode: true, image: { select: { campaignId: true } },
         categories: { select: { categoryId: true } }, editors: { orderBy: { email: 'asc' } },
       },
     }),
@@ -118,12 +146,19 @@ export default async function ManagePage({ params, searchParams }: {
     db().campaignChange.findMany({ where: { campaignId: access.campaign.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (historyPage - 1) * 50, take: 51 }),
   ]);
   const owner = access.role === 'owner';
+  const shareUrl = new URL('/s/' + campaign.shortCode, process.env.APP_URL ?? 'https://tstv2.slutupp.se').toString();
+  const shareQr = await QRCode.toDataURL(shareUrl, { width: 320, margin: 3 });
 
   return <main>
     <h1>Hantera {campaign.title}</h1>
     <p><Link href={'/kampanj/' + slug}>Öppna kampanjen</Link></p>
-    <form action={logout}><button>Avsluta session</button></form>
+    <form action={logout}><button>Logga ut</button></form>
+    {access.isAdmin && <p><Link href="/admin">Admin dashboard</Link></p>}
     {status && <p role="status">{status === 'saved' ? 'Ändringarna är sparade.'
+      : status === 'archive-confirm' ? 'Skriv RADERA för att bekräfta.'
+      : status === 'image-invalid' ? 'Välj en giltig JPEG-, PNG- eller WebP-bild på högst 4 MB.'
+      : status === 'signatures-sent' ? 'Din begäran har registrerats och admin har aviserats.'
+      : status === 'signatures-pending' ? 'Din begäran har registrerats. Mejlet till admin kunde inte skickas.'
       : status === 'requested-owner' ? 'En länk skickas om åtgärden är tillgänglig.'
       : status === 'swish-failed' ? 'Swish kunde inte uppdateras. Försök igen.'
       : status === 'failed' ? 'Mejlet kunde inte skickas. Försök igen.' : 'Kontrollera uppgifterna och försök igen.'}</p>}
@@ -141,9 +176,29 @@ export default async function ManagePage({ params, searchParams }: {
         </label>)}</fieldset>
         {owner && <>
           <label>Status<select name="status" defaultValue={campaign.status}><option value="published">Öppen</option><option value="closed">Stängd</option></select></label>
-          <label>Synlighet<select name="visibility" defaultValue={campaign.visibility}><option value="public">Publik</option><option value="hidden">Olistad</option></select></label>
+          <label>Synlighet<select name="visibility" defaultValue={campaign.visibility}><option value="public">Publik</option><option value="hidden">Endast med länk</option></select></label>
         </>}
         <button>Spara ändringar</button>
+      </form>
+    </section>}
+    <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
+    <section>
+      <h2>Kampanjbild</h2>
+      {campaign.image && <img className="campaign-cover" alt="Kampanjbild" src={'/kampanj/' + slug + '/bild'} />}
+      <form action={saveImage}>
+        <label>Välj bild<input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+        <button>Spara bild</button>
+        {campaign.image && <button name="intent" value="remove">Ta bort bild</button>}
+      </form>
+    </section>
+    {access.role !== 'admin' && <section>
+      <h2>Underskrifter</h2>
+      <p>Begär en PDF med kampanjens bekräftade underskrifter inför överlämningen. SlutUpp kontaktar dig via mejl.</p>
+      <form action={requestExport}>
+        <label>Skriv kort om när, hur och till vem överlämningen ska ske.
+          <textarea name="message" rows={4} maxLength={2000} required />
+        </label>
+        <button>Begär underskrifter</button>
       </form>
     </section>}
     <section>
@@ -167,21 +222,33 @@ export default async function ManagePage({ params, searchParams }: {
         </form>
         <h3>Swish</h3>
         <form action={changeAccess}>
-          <label>Swish-nummer<input name="value" type="tel" defaultValue={campaign.swishPhoneNumber ?? ''} /></label>
+          <SwishNumber key={campaign.swishPhoneNumber ?? ''} value={campaign.swishPhoneNumber ?? ''} />
           <small>Numret sparas i QR-koden. Töm fältet för att ta bort Swish.</small>
           <button name="purpose" value={access.isAdmin ? 'admin-swish' : 'swish'}>{access.isAdmin ? 'Spara Swish' : 'Bekräfta Swish-ändring via e-post'}</button>
         </form>
         {campaign.swishPhoneNumber && <img width={150} height={150} alt="Aktuell Swish-QR" src={'/kampanj/' + slug + '/swish-qr'} />}
       </>}
       <h3>Ändringshistorik</h3>
-      {history.length ? <ul>{history.slice(0, 50).map(change => <li key={change.id}><details>
-        <summary>{labels[change.field] ?? change.field} · {change.actorEmail} · {
-          new Intl.DateTimeFormat('sv-SE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm' }).format(change.createdAt)
-        }</summary>
-        <p>Före: {change.before || '—'}</p><p>Efter: {change.after || '—'}</p>
-      </details></li>)}</ul> : <p>Inga ändringar registrerade.</p>}
+      {history.length ? <ul>{history.slice(0, 50).map(change => {
+        const label = labels[change.field] ?? change.field;
+        const meta = change.actorEmail + ' · ' + new Intl.DateTimeFormat('sv-SE', {
+          dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm',
+        }).format(change.createdAt);
+        return <li key={change.id}>{change.before ? <details>
+          <summary>{label} · {meta}</summary>
+          <p>Före: {change.before}</p><p>{change.after ? 'Efter: ' + change.after : 'Värdet togs bort.'}</p>
+        </details> : <p>{label}: {change.after || 'Värdet togs bort.'} · {meta}</p>}</li>;
+      })}</ul> : <p>Inga ändringar registrerade.</p>}
       {historyPage > 1 && <p><Link href={path + '?historik=' + (historyPage - 1)}>Nyare ändringar</Link></p>}
       {history.length > 50 && <p><Link href={path + '?historik=' + (historyPage + 1)}>Äldre ändringar</Link></p>}
     </section>
+    {(owner || access.isAdmin) && <section>
+      <h2>Radera kampanj</h2>
+      <p>Kampanjen tas bort från sidan och flyttas till administratörens arkiv.</p>
+      <form action={archive}>
+        <label>Skriv RADERA för att bekräfta<input name="confirmation" pattern="RADERA" required autoComplete="off" /></label>
+        <button>Radera kampanj</button>
+      </form>
+    </section>}
   </main>;
 }

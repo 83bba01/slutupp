@@ -1,5 +1,7 @@
 export default {
   output: 'standalone',
+  serverExternalPackages: ['pdfkit'],
+  experimental: { serverActions: { bodySizeLimit: '5mb' } },
   async headers() {
     return process.env.SLUTUPP_STAGING === '1' ? [{
       source: '/:path*',

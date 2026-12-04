@@ -18,3 +18,19 @@ fieldset label { font-weight: 400; }
   .swish-mobile { display: inline-block; }
   .swish-desktop { display: none; }
 }
+
+.clearable-input { position: relative; }
+.clearable-input input { padding-right: 3rem !important; }
+.clearable-input button { position: absolute; inset: .15rem .15rem .15rem auto; color: inherit; background: transparent; padding: 0 .75rem; font-size: 1.4rem; }
+.share-link, .share-actions, .share-qr { display: flex; gap: .55rem; align-items: center; flex-wrap: wrap; }
+.share-link input { flex: 1; min-width: 13rem; }
+.share-actions { margin-top: .75rem; }
+.share-actions a { padding: .35rem .6rem; }
+.print-campaign-title { display: none; }
+.campaign-cover { display: block; width: 100%; max-height: 32rem; object-fit: contain; margin-bottom: 1rem; }
+@media print {
+  main:has(.campaign-sharing) > :not(.campaign-sharing), .share-actions, .share-link button, .share-qr a { display: none; }
+  .print-campaign-title { display: block; }
+  .campaign-sharing { color: black; box-shadow: none; }
+}
+.admin-nav { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem auto; padding: 0 1.25rem; max-width: 42rem; }

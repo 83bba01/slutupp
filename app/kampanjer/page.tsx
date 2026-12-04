@@ -3,8 +3,9 @@ import { db } from '../../lib/db';
 
 export const dynamic = 'force-dynamic';
 
-export default async function CampaignList({ searchParams }: { searchParams: Promise<{ sida?: string }> }) {
-  const page = Number((await searchParams).sida ?? '1');
+export default async function CampaignList({ searchParams }: { searchParams: Promise<{ sida?: string; status?: string }> }) {
+  const { sida, status } = await searchParams;
+  const page = Number(sida ?? '1');
   const current = Number.isSafeInteger(page) && page > 0 && page <= 10000 ? page : 1;
   const campaigns = await db().campaign.findMany({
     where: { status: { in: ['published', 'closed'] }, visibility: 'public' },
@@ -14,6 +15,7 @@ export default async function CampaignList({ searchParams }: { searchParams: Pro
 
   return <main>
     <h1>Kampanjer</h1>
+    {status === 'archived' && <p role="status">Kampanjen har arkiverats.</p>}
     <p><Link href="/kampanj/skapa">Skapa kampanj</Link></p>
     {!campaigns.length && <p>Det finns inga publika kampanjer på den här sidan.</p>}
     {campaigns.slice(0, 24).map(campaign => <article key={campaign.slug}>

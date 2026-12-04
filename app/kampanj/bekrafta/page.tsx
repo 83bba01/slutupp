@@ -56,7 +56,7 @@ export default async function ApproveCampaign({ searchParams }: {
           <dt>Mottagare</dt><dd>{campaign.recipient}</dd>
           {campaign.locationAddress && <><dt>Plats</dt><dd>{campaign.locationAddress}</dd></>}
           <dt>Kategorier</dt><dd>{campaign.categories.map(({ category }) => category.name).join(', ')}</dd>
-          <dt>Synlighet</dt><dd>{campaign.visibility === 'public' ? 'Publik' : 'Olistad'}</dd>
+          <dt>Synlighet</dt><dd>{campaign.visibility === 'public' ? 'Publik' : 'Endast med länk'}</dd>
         </dl>
         <h3>Kampanjtext</h3>
         <p className="campaign-body">{campaign.body}</p>

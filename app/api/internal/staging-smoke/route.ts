@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import nodemailer from 'nodemailer';
 import { confirmCampaignPublication, matchesKey, publishCampaign, requestCampaignPublication } from '../../../../lib/campaigns';
 import { createCampaignSession, redeemLink, removeEditor, requestManagement, requestOwnerAction, sessionAccess } from '../../../../lib/campaign-access';
+import { archiveCampaign, requestSignatures, setCampaignImage } from '../../../../lib/campaign-tools';
 import { db } from '../../../../lib/db';
 import { campaignPublicationEmail, confirmationEmail } from '../../../../lib/mail';
 import { confirmSignature, requestSignature } from '../../../../lib/signatures';
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
     const swish = await capture(send => requestOwnerAction(campaign.slug, ownerSession, 'swish', '+46701234567', send));
     const beforeSwish = await db().campaign.findUniqueOrThrow({ where: { id: campaign.id } });
     if (beforeSwish.swishPhoneNumber || beforeSwish.swishQr) throw new Error('Unconfirmed Swish change was exposed');
-    const samplePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=', 'base64');
+    const samplePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVQImWMQdzYRdzZhgFAADyICOUnhoPcAAAAASUVORK5CYII=', 'base64');
     await redeemLink(swish, async () => samplePng);
     const afterSwish = await db().campaign.findUniqueOrThrow({ where: { id: campaign.id } });
     if (afterSwish.swishPhoneNumber !== '+46701234567' || !afterSwish.swishQr ||
@@ -123,7 +124,24 @@ export async function POST(request: Request) {
       throw new Error('Signature verification failed');
     }
 
-    return Response.json({ campaign: 'email-confirmed', access: 'verified', mail: 'captured', before: 0, after: 1 });
+    const cover = new File([samplePng], 'smoke.png', { type: 'image/png' });
+    if (!await setCampaignImage(campaign.slug, publicationSession, cover) ||
+        !await db().campaignImage.findUnique({ where: { campaignId: campaign.id }, select: { campaignId: true } })) {
+      throw new Error('Campaign image was not stored');
+    }
+
+    if (await requestSignatures(campaign.slug, publicationSession, 'Smoke test handover', async () => {}) === 'denied' ||
+        !await db().signatureRequest.findFirst({ where: { campaignId: campaign.id, email: ownerEmail }, select: { id: true } })) {
+      throw new Error('Signature request was not stored');
+    }
+
+    if (!await archiveCampaign(campaign.slug, publicationSession) ||
+        await sessionAccess(campaign.slug, publicationSession) ||
+        await confirmSignature(token) !== 'invalid') {
+      throw new Error('Archived campaign still grants access');
+    }
+
+    return Response.json({ campaign: 'email-confirmed', access: 'verified', archive: 'verified', mail: 'captured', before: 0, after: 1 });
   } finally {
     await db().$transaction([
       db().signature.deleteMany({ where: { campaignId: campaign.id } }),

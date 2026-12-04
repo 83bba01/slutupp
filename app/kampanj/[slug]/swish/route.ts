@@ -6,7 +6,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     where: { slug: (await params).slug },
     select: { status: true, swishPhoneNumber: true, swishMessage: true },
   });
-  if (campaign?.status === 'draft' || !campaign?.swishPhoneNumber || !campaign.swishMessage) {
+  if ((campaign?.status === 'draft' || campaign?.status === 'archived') || !campaign?.swishPhoneNumber || !campaign.swishMessage) {
     return new Response(null, { status: 404 });
   }
   return new Response(null, {

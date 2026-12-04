@@ -67,6 +67,8 @@ export async function confirmSignature(token: string): Promise<'confirmed' | 'al
       where: { verificationTokenHash }, select: { id: true, campaignId: true },
     });
     if (!signature) return 'invalid';
+    const [campaignStatus] = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM Campaign WHERE id = ${signature.campaignId} FOR UPDATE`;
+    if (!campaignStatus || campaignStatus.status === 'archived') return 'invalid';
 
     const now = new Date();
     const claimed = await tx.signature.updateMany({

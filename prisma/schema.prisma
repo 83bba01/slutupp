@@ -11,6 +11,7 @@ enum CampaignStatus {
   draft
   published
   closed
+  archived
 }
 
 enum CampaignVisibility {
@@ -69,11 +70,15 @@ model Campaign {
   publicationTokenHash    String?             @unique @db.Char(64)
   publicationExpiresAt    DateTime?
   closedAt                DateTime?
+  archivedAt              DateTime?
+  image                   CampaignImage?
+  signatureRequests       SignatureRequest[]
   signatures              Signature[]
   categories              CampaignCategory[]
   milestones              CampaignMilestone[]
 
   @@index([visibility, status, publishedAt])
+  @@index([status, archivedAt])
 }
 
 model Signature {
@@ -164,4 +169,23 @@ model CampaignChange {
   campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   @@index([campaignId, createdAt])
+}
+
+model CampaignImage {
+  campaignId String   @id @db.VarChar(30)
+  content    Bytes    @db.MediumBlob
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+}
+
+model SignatureRequest {
+  id          String    @id @default(cuid()) @db.VarChar(30)
+  campaignId  String    @db.VarChar(30)
+  email       String    @db.VarChar(254)
+  message     String    @db.Text
+  requestedAt DateTime @default(now())
+  notifiedAt  DateTime?
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([requestedAt])
+  @@index([campaignId, email, requestedAt])
 }

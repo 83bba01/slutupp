@@ -23,9 +23,9 @@ export default async function CampaignPage({ params, searchParams }: {
     select: { title: true, organizerName: true, recipient: true, locationAddress: true, swishMessage: true,
       history: { where: { field: 'title' }, select: { before: true, after: true, createdAt: true },
         orderBy: { createdAt: 'desc' }, take: 10 },
-      body: true, status: true, confirmedSignatureCount: true },
+      body: true, image: { select: { campaignId: true } }, status: true, confirmedSignatureCount: true },
   });
-  if (!campaign || campaign.status === 'draft') notFound();
+  if (!campaign || (campaign.status === 'draft' || campaign.status === 'archived')) notFound();
 
   async function sign(form: FormData) {
     'use server';
@@ -57,6 +57,7 @@ export default async function CampaignPage({ params, searchParams }: {
   return <main>
     <article>
       <h1>{campaign.title}</h1>
+      {campaign.image && <img className="campaign-cover" src={'/kampanj/' + slug + '/bild'} alt={'Kampanjbild för ' + campaign.title} />}
       <p>Bakom kampanjen: {campaign.organizerName}</p>
       <p>Till: {campaign.recipient}</p>
       {campaign.locationAddress && <p>Plats: {campaign.locationAddress}</p>}

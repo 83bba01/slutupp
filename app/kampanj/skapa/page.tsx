@@ -51,7 +51,7 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
       <fieldset><legend>Kategorier</legend>
         {categories.map(category => <label key={category.id}><input type="checkbox" name="categories" value={category.id} /> {category.name}</label>)}
       </fieldset>
-      <label>Synlighet<select name="visibility"><option value="public">Publik</option><option value="hidden">Olistad</option></select></label>
+      <label>Synlighet<select name="visibility"><option value="public">Publik</option><option value="hidden">Endast med länk</option></select></label>
       <button type="submit">Skicka godkännandemejl</button>
     </form>
   </main>;
