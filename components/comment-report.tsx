@@ -47,8 +47,10 @@ export function CommentReport({ id, siteKey, action, report }: {
             <textarea autoFocus value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} rows={3} required />
           </label>
           <button type="submit" disabled={!ready || busy}>{busy ? 'Skickar…' : 'Skicka rapport'}</button>
-          <small>Formuläret skyddas av reCAPTCHA.</small>
         </form>
+        <footer className="recaptcha-notice">
+          Den här webbplatsen skyddas av reCAPTCHA. Googles <a href="https://policies.google.com/privacy">integritetspolicy</a> och <a href="https://policies.google.com/terms">användarvillkor</a> gäller.
+        </footer>
       </> : <p role="status">Rapportering är tillfälligt otillgänglig.</p>}
       {result && result !== 'sent' && <p role="status">{result === 'captcha' ? 'Säkerhetskontrollen misslyckades. Försök igen.'
         : result === 'invalid' ? 'Kontrollera din motivering och försök igen.' : 'Rapporten kunde inte skickas just nu.'}</p>}

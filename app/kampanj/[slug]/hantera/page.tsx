@@ -153,7 +153,6 @@ export default async function ManagePage({ params, searchParams }: {
     <h1>Hantera {campaign.title}</h1>
     <p><Link href={'/kampanj/' + slug}>Öppna kampanjen</Link></p>
     <form action={logout}><button>Logga ut</button></form>
-    {access.isAdmin && <p><Link href="/admin">Admin dashboard</Link></p>}
     {status && <p role="status">{status === 'saved' ? 'Ändringarna är sparade.'
       : status === 'archive-confirm' ? 'Skriv RADERA för att bekräfta.'
       : status === 'image-invalid' ? 'Välj en giltig JPEG-, PNG- eller WebP-bild på högst 4 MB.'

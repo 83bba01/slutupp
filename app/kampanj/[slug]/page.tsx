@@ -1,3 +1,5 @@
+import QRCode from 'qrcode';
+import { CampaignSharing } from '../../../components/campaign-sharing';
 import { CommentReport } from '../../../components/comment-report';
 import { createCommentReport, reportAction, verifyReportCaptcha } from '../../../lib/comment-reports';
 import { elapsedTime } from '../../../lib/relative-time';
@@ -26,7 +28,7 @@ export default async function CampaignPage({ params, searchParams }: {
   const campaignPath = '/kampanj/' + encodeURIComponent(slug);
   const campaign = await db().campaign.findUnique({
     where: { slug },
-    select: { id: true, title: true, facebookPageUrl: true, facebookGroupUrl: true, instagramUrl: true,
+    select: { id: true, shortCode: true, title: true, facebookPageUrl: true, facebookGroupUrl: true, instagramUrl: true,
       whatsappGroupUrl: true, telegramGroupUrl: true, signalGroupUrl: true, websiteUrl: true,
       organizerName: true, recipient: true, locationAddress: true, swishMessage: true,
       history: { where: { field: 'title' }, select: { before: true, after: true, createdAt: true },
@@ -57,6 +59,8 @@ export default async function CampaignPage({ params, searchParams }: {
     try { return new URL(url).protocol === 'https:' ? [{ label, url }] : []; } catch { return []; }
   });
   const now = Date.now();
+  const shareUrl = new URL('/s/' + campaign.shortCode, process.env.APP_URL ?? 'https://tstv2.slutupp.se').toString();
+  const shareQr = await QRCode.toDataURL(shareUrl, { width: 320, margin: 3 });
 
   async function report(id: string, reason: string, token: string) {
     'use server';
@@ -96,6 +100,7 @@ export default async function CampaignPage({ params, searchParams }: {
   }
 
   return <main>
+    <p><Link href="/kampanjer">Alla kampanjer</Link></p>
     <article>
       <h1>{campaign.title}</h1>
       {campaign.image && <img className="campaign-cover" src={'/kampanj/' + slug + '/bild'} alt={'Kampanjbild för ' + campaign.title} />}
@@ -127,6 +132,7 @@ export default async function CampaignPage({ params, searchParams }: {
       </details>}
       <p><Link href={'/kampanj/' + slug + '/hantera'}>Hantera kampanj</Link></p>
     </article>
+    <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
     {campaign.status === 'published' && <section>
       <h2>Skriv under</h2>
       <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
