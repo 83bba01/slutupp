@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
-import { matchesKey, publishCampaign } from '../../../lib/campaigns';
+import { requestCampaignPublication } from '../../../lib/campaigns';
+import { sendCampaignPublicationEmail } from '../../../lib/mail';
 import { db } from '../../../lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -12,45 +13,45 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
   async function create(form: FormData) {
     'use server';
     const value = (name: string) => String(form.get(name) ?? '').trim();
-    if (process.env.SLUTUPP_STAGING !== '1' || !matchesKey(value('key'), process.env.STAGING_CAMPAIGN_KEY)) {
-      redirect('/kampanj/skapa?status=access');
-    }
+    if (process.env.SLUTUPP_STAGING !== '1') notFound();
     const title = value('title');
     const organizerName = value('organizer');
     const recipient = value('recipient');
     const body = value('body');
-    const slug = value('slug');
+    const email = value('email').toLowerCase();
+    const locationAddress = value('locationAddress');
     const categoryIds = [...new Set(form.getAll('categories').map(Number))];
     if (!title || title.length > 191 || !organizerName || organizerName.length > 191 ||
       !recipient || recipient.length > 191 || !body || body.length > 10000 ||
-      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 191 ||
+      email.length > 254 || !/^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(email) ||
+      locationAddress.length > 512 ||
       !categoryIds.length || !categoryIds.every(id => Number.isSafeInteger(id) && id > 0)) {
       redirect('/kampanj/skapa?status=invalid');
     }
     try {
-      await publishCampaign({ slug, title, organizerName, recipient, body, categoryIds });
+      await requestCampaignPublication({ title, organizerName, recipient, body, categoryIds, locationAddress: locationAddress || undefined }, email, sendCampaignPublicationEmail);
     } catch {
       redirect('/kampanj/skapa?status=failed');
     }
-    redirect('/kampanj/' + slug);
+    redirect('/kampanj/skapa?status=sent');
   }
 
   return <main>
     <h1>Skapa testkampanj</h1>
-    {status && <p role="status">{status === 'access' ? 'Testnyckeln är fel eller har inte konfigurerats.'
+    {status && <p role="status">{status === 'sent' ? 'Öppna bekräftelsemejlet för att godkänna och publicera kampanjen.'
       : status === 'invalid' ? 'Kontrollera alla fält och välj minst en kategori.'
-      : 'Kampanjen kunde inte skapas. Kontrollera om adressen redan används.'}</p>}
+      : 'Det gick inte att skicka ett godkännandemejl. Vänta en minut och försök igen.'}</p>}
     <form action={create}>
-      <label>Testnyckel<input type="password" name="key" required /></label>
+      <label>Din e-postadress<input type="email" name="email" autoComplete="email" maxLength={254} required /></label>
       <label>Rubrik<input name="title" maxLength={191} required /></label>
-      <label>Kampanjadress<input name="slug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={191} required /></label>
+      <label>Platsens adress (frivilligt)<input name="locationAddress" maxLength={512} placeholder="Sveavägen 10, Stockholm" /></label>
       <label>Vem står bakom kampanjen?<input name="organizer" maxLength={191} required /></label>
       <label>Vem riktar sig kampanjen till?<input name="recipient" maxLength={191} required /></label>
       <label>Kampanjtext<textarea name="body" maxLength={10000} required /></label>
       <fieldset><legend>Kategorier</legend>
         {categories.map(category => <label key={category.id}><input type="checkbox" name="categories" value={category.id} /> {category.name}</label>)}
       </fieldset>
-      <button type="submit">Publicera testkampanj</button>
+      <button type="submit">Skicka godkännandemejl</button>
     </form>
   </main>;
 }

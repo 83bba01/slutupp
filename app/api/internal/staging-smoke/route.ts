@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import nodemailer from 'nodemailer';
-import { matchesKey, publishCampaign } from '../../../../lib/campaigns';
+import { confirmCampaignPublication, matchesKey, publishCampaign, requestCampaignPublication } from '../../../../lib/campaigns';
 import { db } from '../../../../lib/db';
-import { confirmationEmail } from '../../../../lib/mail';
+import { campaignPublicationEmail, confirmationEmail } from '../../../../lib/mail';
 import { confirmSignature, requestSignature } from '../../../../lib/signatures';
 
 export async function POST(request: Request) {
@@ -25,15 +24,31 @@ export async function POST(request: Request) {
     await publishCampaign({ ...input, slug: 'testkampanj' });
   }
 
-  const campaign = await publishCampaign({ ...input, slug: 'smoke-' + randomUUID() });
+  const mail = nodemailer.createTransport({ jsonTransport: true });
+  const { categoryIds, title, organizerName, recipient, body } = input;
+  const locationAddress = 'Sveavägen 10, Stockholm';
+  let publicationToken: string | null = null;
+  const campaign = await requestCampaignPublication(
+    { categoryIds, title, organizerName, recipient, body, locationAddress },
+    'staging-smoke@example.invalid',
+    async (email, title, token) => {
+      const result = await mail.sendMail(campaignPublicationEmail(email, title, token));
+      const link = String(JSON.parse(String(result.message)).text).match(/^https?:\/\/\S+$/m)?.[0];
+      if (!link || new URL(link).pathname !== '/kampanj/bekrafta') throw new Error('Invalid publication email');
+      publicationToken = new URL(link).searchParams.get('token');
+    },
+  );
   try {
+    if (campaign.status !== 'draft' || campaign.locationAddress !== locationAddress || !publicationToken ||
+        await confirmCampaignPublication(publicationToken) !== campaign.slug) {
+      throw new Error('Campaign publication verification failed');
+    }
     let confirmationLink: URL | undefined;
     const fields = {
       firstName: 'Test', lastName: 'Undertecknare', email: 'staging-smoke@example.invalid',
       postalCode: '112 21', countryCode: 'SE', comment: 'Testkommentar',
       emailUpdatesOptIn: false,
     };
-    const mail = nodemailer.createTransport({ jsonTransport: true });
     await requestSignature(campaign.slug, fields, async (email, title, token) => {
       const result = await mail.sendMail(confirmationEmail(email, title, token));
       const message = JSON.parse(String(result.message));
@@ -60,7 +75,7 @@ export async function POST(request: Request) {
       throw new Error('Signature verification failed');
     }
 
-    return Response.json({ campaign: 'created', mail: 'captured', before: 0, after: 1 });
+    return Response.json({ campaign: 'email-confirmed', mail: 'captured', before: 0, after: 1 });
   } finally {
     await db().$transaction([
       db().signature.deleteMany({ where: { campaignId: campaign.id } }),

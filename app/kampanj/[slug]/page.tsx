@@ -19,7 +19,7 @@ export default async function CampaignPage({ params, searchParams }: {
   const { status } = await searchParams;
   const campaign = await db().campaign.findUnique({
     where: { slug },
-    select: { title: true, organizerName: true, recipient: true, body: true, status: true, confirmedSignatureCount: true },
+    select: { title: true, organizerName: true, recipient: true, locationAddress: true, body: true, status: true, confirmedSignatureCount: true },
   });
   if (!campaign || campaign.status === 'draft') notFound();
 
@@ -55,6 +55,7 @@ export default async function CampaignPage({ params, searchParams }: {
       <h1>{campaign.title}</h1>
       <p>Bakom kampanjen: {campaign.organizerName}</p>
       <p>Till: {campaign.recipient}</p>
+      {campaign.locationAddress && <p>Plats: {campaign.locationAddress}</p>}
       <p className="campaign-body">{campaign.body}</p>
       <p><strong>{new Intl.NumberFormat('sv-SE').format(campaign.confirmedSignatureCount)}</strong> bekräftade underskrifter</p>
     </article>

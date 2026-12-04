@@ -74,7 +74,7 @@ jobs:
           for attempt in {1..12}; do
             if curl -fsS --max-time 10 https://tstv2.slutupp.se/api/health/database | grep -Fx '{"database":"ok"}' >/dev/null; then
               result=$(curl -fsS --max-time 40 --request POST -H "Authorization: $smoke_key" https://tstv2.slutupp.se/api/internal/staging-smoke) || break
-              if [[ "$result" == '{"campaign":"created","mail":"captured","before":0,"after":1}' ]] &&
+              if [[ "$result" == '{"campaign":"email-confirmed","mail":"captured","before":0,"after":1}' ]] &&
                  curl -fsS --max-time 10 https://tstv2.slutupp.se/kampanj/testkampanj | grep -F 'SlutUpps testkampanj' >/dev/null; then
                 ssh "${ssh_options[@]}" "$target" "rm -f apps/slutupp/tstv2.slutupp.se/releases/$release/.smoke-key"
                 printf '%s\n' "$result"

@@ -12,9 +12,27 @@ export function confirmationEmail(email: string, title: string, token: string) {
   };
 }
 
-export async function sendConfirmationEmail(email: string, title: string, token: string) {
+async function sendMail(message: ReturnType<typeof confirmationEmail>) {
   const transport = process.env.SMTP_URL
     ? nodemailer.createTransport(process.env.SMTP_URL)
     : nodemailer.createTransport({ sendmail: true, path: '/usr/sbin/sendmail' });
-  await transport.sendMail(confirmationEmail(email, title, token));
+  await transport.sendMail(message);
+}
+
+export function sendConfirmationEmail(email: string, title: string, token: string) {
+  return sendMail(confirmationEmail(email, title, token));
+}
+
+export function campaignPublicationEmail(email: string, title: string, token: string) {
+  const link = new URL('/kampanj/bekrafta', process.env.APP_URL ?? 'https://tstv2.slutupp.se');
+  link.searchParams.set('token', token);
+  return {
+    ...confirmationEmail(email, title, token),
+    subject: 'Godkänn din kampanj på SlutUpp',
+    text: `Öppna länken och klicka på Godkänn och publicera för att publicera ”${title}”.\n\n${link}\n\nLänken gäller i 48 timmar.`,
+  };
+}
+
+export function sendCampaignPublicationEmail(email: string, title: string, token: string) {
+  return sendMail(campaignPublicationEmail(email, title, token));
 }
