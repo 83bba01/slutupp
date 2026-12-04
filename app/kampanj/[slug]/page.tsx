@@ -1,3 +1,4 @@
+import { contactCampaign } from '../../../lib/campaign-contact';
 import QRCode from 'qrcode';
 import { CampaignSharing } from '../../../components/campaign-sharing';
 import { CommentReport } from '../../../components/comment-report';
@@ -19,10 +20,10 @@ const messages: Record<string, string> = {
 
 export default async function CampaignPage({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ status?: string; kommentarer?: string }>;
+  searchParams: Promise<{ status?: string; kommentarer?: string; kontakt?: string }>;
 }) {
   const { slug } = await params;
-  const { status, kommentarer } = await searchParams;
+  const { status, kommentarer, kontakt } = await searchParams;
   const requestedPage = Number(kommentarer ?? '1');
   const commentPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 10000 ? requestedPage : 1;
   const campaignPath = '/kampanj/' + encodeURIComponent(slug);
@@ -38,7 +39,7 @@ export default async function CampaignPage({ params, searchParams }: {
   });
   if (!campaign || (campaign.status === 'draft' || campaign.status === 'archived')) notFound();
 
-  const [recent, comments] = await Promise.all([
+  const [recent, comments, goal] = await Promise.all([
     db().signature.findMany({
       where: { campaignId: campaign.id, status: 'confirmed', confirmedAt: { not: null } },
       select: { id: true, firstName: true, lastName: true, createdAt: true },
@@ -48,6 +49,10 @@ export default async function CampaignPage({ params, searchParams }: {
       where: { campaignId: campaign.id, status: 'confirmed', commentVisible: true, comment: { not: null } },
       select: { id: true, firstName: true, comment: true, createdAt: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (commentPage - 1) * 12, take: 13,
+    }),
+    db().milestoneDefinition.findFirst({
+      where: { enabled: true, OR: [{ switchAt: null }, { switchAt: { gt: campaign.confirmedSignatureCount } }] },
+      select: { threshold: true }, orderBy: { threshold: 'asc' },
     }),
   ]);
   const links = [
@@ -70,6 +75,18 @@ export default async function CampaignPage({ params, searchParams }: {
     try {
       return await createCommentReport(slug, id, reason.trim()) ? 'sent' as const : 'unavailable' as const;
     } catch { return 'unavailable' as const; }
+  }
+
+  async function contact(form: FormData) {
+    'use server';
+    const result = await contactCampaign(slug, {
+      senderName: String(form.get('name') ?? ''),
+      senderEmail: String(form.get('email') ?? ''),
+      message: String(form.get('message') ?? ''),
+    }).catch(() => 'failed');
+    const query = new URLSearchParams({ kontakt: result });
+    if (commentPage > 1) query.set('kommentarer', String(commentPage));
+    redirect(campaignPath + '?' + query + '#kontakta-kampanjagaren');
   }
 
   async function sign(form: FormData) {
@@ -108,7 +125,14 @@ export default async function CampaignPage({ params, searchParams }: {
       <p>Till: {campaign.recipient}</p>
       {campaign.locationAddress && <p>Plats: {campaign.locationAddress}</p>}
       <p className="campaign-body">{campaign.body}</p>
-      <p><strong>{new Intl.NumberFormat('sv-SE').format(campaign.confirmedSignatureCount)}</strong> bekräftade underskrifter</p>
+      <section className="campaign-goal">
+        <h2>Underskrifter och mål</h2>
+        <p><strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> bekräftade underskrifter</p>
+        {goal && <><p>Mål: <strong>{goal.threshold.toLocaleString('sv-SE')}</strong> underskrifter</p>
+          <progress aria-label="Framsteg mot målet" value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />
+          {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
+        </>}
+      </section>
       {campaign.milestones.length > 0 && <section>
         <h2>Uppnådda milstolpar</h2>
         <ul>{campaign.milestones.map(milestone => <li key={milestone.threshold}>
@@ -133,6 +157,22 @@ export default async function CampaignPage({ params, searchParams }: {
       <p><Link href={'/kampanj/' + slug + '/hantera'}>Hantera kampanj</Link></p>
     </article>
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
+    <section id="kontakta-kampanjagaren">
+      <details open={!!kontakt}>
+        <summary>Kontakta kampanjägaren</summary>
+        {kontakt && <p role="status">{kontakt === 'sent' ? 'Ditt meddelande har skickats.'
+          : kontakt === 'saved' ? 'Ditt meddelande har sparats, men mejlet kunde inte levereras.'
+          : kontakt === 'limited' ? 'För många meddelanden har skickats. Försök igen om en stund.'
+          : kontakt === 'invalid' ? 'Fyll i namn, e-postadress och meddelande.' : 'Meddelandet kunde inte skickas just nu.'}</p>}
+        <form action={contact}>
+          <label>Namn<input name="name" autoComplete="name" maxLength={100} required /></label>
+          <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+          <label>Meddelande<textarea name="message" rows={4} maxLength={2000} required /></label>
+          <small>Kampanjägaren får din e-postadress och kan svara dig.</small>
+          <button>Skicka meddelande</button>
+        </form>
+      </details>
+    </section>
     {campaign.status === 'published' && <section>
       <h2>Skriv under</h2>
       <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>

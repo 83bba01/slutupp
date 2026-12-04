@@ -73,6 +73,7 @@ model Campaign {
   archivedAt              DateTime?
   image                   CampaignImage?
   signatureRequests       SignatureRequest[]
+  contactMessages         CampaignContact[]
   signatures              Signature[]
   categories              CampaignCategory[]
   milestones              CampaignMilestone[]
@@ -207,4 +208,19 @@ model CommentReport {
 
   @@index([status, createdAt])
   @@index([signatureId, status])
+}
+
+model CampaignContact {
+  id           String   @id @default(cuid()) @db.VarChar(30)
+  campaignId   String   @db.VarChar(30)
+  campaign     Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  senderName   String   @db.VarChar(100)
+  senderEmail  String   @db.VarChar(254)
+  recipient    String   @db.VarChar(254)
+  message      String   @db.Text
+  delivery     String   @default("pending") @db.VarChar(16)
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([campaignId, createdAt])
 }

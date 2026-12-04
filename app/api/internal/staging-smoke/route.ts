@@ -1,3 +1,4 @@
+import { contactCampaign } from '../../../../lib/campaign-contact';
 import { createCommentReport } from '../../../../lib/comment-reports';
 import { readFile } from 'node:fs/promises';
 import nodemailer from 'nodemailer';
@@ -148,13 +149,24 @@ export async function POST(request: Request) {
       throw new Error('A hidden comment accepted a report');
     }
 
+    const contact = { senderName: 'Test Sender', senderEmail: 'contact@example.invalid', message: 'Test contact message' };
+    const contactResult = await contactCampaign(campaign.slug, contact, async mail => {
+      if (mail.to !== ownerEmail || mail.replyTo !== contact.senderEmail || !mail.text.includes(contact.message)) {
+        throw new Error('Wrong campaign contact recipient');
+      }
+    });
+    if (contactResult !== 'sent' || await contactCampaign(campaign.slug, contact, async () => {}) !== 'limited' ||
+        !await db().campaignContact.findFirst({ where: { campaignId: campaign.id, delivery: 'sent' }, select: { id: true } })) {
+      throw new Error('Campaign contact flow failed');
+    }
+
     if (!await archiveCampaign(campaign.slug, publicationSession) ||
         await sessionAccess(campaign.slug, publicationSession) ||
         await confirmSignature(token) !== 'invalid') {
       throw new Error('Archived campaign still grants access');
     }
 
-    return Response.json({ campaign: 'email-confirmed', access: 'verified', archive: 'verified', reports: 'verified', mail: 'captured', before: 0, after: 1 });
+    return Response.json({ campaign: 'email-confirmed', access: 'verified', archive: 'verified', reports: 'verified', contact: 'verified', mail: 'captured', before: 0, after: 1 });
   } finally {
     await db().$transaction([
       db().signature.deleteMany({ where: { campaignId: campaign.id } }),
