@@ -1,4 +1,4 @@
-const { spawnSync } = require('node:child_process');
+const { fork, spawnSync } = require('node:child_process');
 const { existsSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
@@ -28,4 +28,13 @@ if (!existsSync(marker)) {
 
 process.env.SLUTUPP_STAGING = '1';
 process.env.STAGING_SMOKE_KEY_PATH = join(__dirname, '.smoke-key');
+function startPdfWorker() {
+  const worker = fork(join(__dirname, 'signature-pdf-worker.cjs'), {
+    env: { ...process.env, NODE_PATH: join(runtime, 'node_modules') },
+  });
+  worker.on('error', () => console.error('Could not start the signature PDF worker.'));
+  worker.once('exit', () => setTimeout(startPdfWorker, 10000).unref());
+}
+
+startPdfWorker();
 require('./server.js');

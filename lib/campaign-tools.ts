@@ -108,12 +108,13 @@ export async function requestSignatures(slug: string, session: string, message: 
     if (!access) return null;
     const campaignId = access.campaign.id;
     const recent = await tx.signatureRequest.findFirst({ where: { campaignId, email: access.email }, orderBy: { requestedAt: 'desc' } });
-    if (recent && (Date.now() - +recent.requestedAt < 60000 || (recent.message === message && !recent.notifiedAt))) {
-      return recent;
+    if (recent && (Date.now() - +recent.requestedAt < 900000 || (recent.message === message && !recent.notifiedAt))) {
+      return recent.message === message ? recent : 'limited';
     }
     return tx.signatureRequest.create({ data: { campaignId, email: access.email, message } });
   });
   if (!request) return 'denied';
+  if (request === 'limited') return 'limited';
   if (request.notifiedAt) return 'sent';
   const recipient = process.env.SIGNATURE_REQUEST_EMAIL?.trim() || process.env.CAMPAIGN_ADMIN_EMAILS?.split(',').map(value => value.trim()).find(Boolean);
   if (!recipient) return 'pending';
@@ -132,56 +133,10 @@ export async function requestSignatures(slug: string, session: string, message: 
 
 export async function releaseSignatureRequest(id: string) {
   if (!await adminAccess()) return 'invalid';
-  const record = await db().signatureRequest.findUnique({
-    where: { id },
-    select: {
-      requestedAt: true, campaign: { select: {
-        slug: true, title: true, status: true, owner: { select: { email: true } },
-        editors: { where: { acceptedAt: { not: null } }, select: { email: true } },
-      } },
-    },
+  const queued = await db().signatureRequest.updateMany({
+    where: { id, pdfReadyAt: null, campaign: { status: { not: 'archived' } },
+      OR: [{ pdfQueuedAt: null }, { pdfFailedAt: { not: null } }] },
+    data: { pdfQueuedAt: new Date(), pdfFailedAt: null },
   });
-  if (!record || record.campaign.status === 'archived') return 'invalid';
-
-  const now = new Date();
-  await db().signatureRequest.updateMany({
-    where: { id, releasedAt: null, campaign: { status: { not: 'archived' } } },
-    data: { releasedAt: now },
-  });
-  const claimed = await db().signatureRequest.updateMany({
-    where: {
-      id, releasedAt: { not: null }, releaseNotifiedAt: null, campaign: { status: { not: 'archived' } },
-      OR: [{ releaseNotificationStartedAt: null }, { releaseNotificationStartedAt: { lt: new Date(+now - 300000) } }],
-    },
-    data: { releaseNotificationStartedAt: now },
-  });
-  if (!claimed.count) return 'already-released';
-
-  const { campaign } = record;
-  const link = new URL('/kampanj/' + encodeURIComponent(campaign.slug) + '/hantera#begar-utskrift',
-    process.env.APP_URL ?? 'https://tstv2.slutupp.se');
-  const requested = record.requestedAt.toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm' });
-  try {
-    await sendMail({
-      from: process.env.MAIL_FROM ?? 'SlutUpp <noreply@tstv2.slutupp.se>',
-      to: campaign.owner.email,
-      bcc: campaign.editors.map(({ email }) => email).filter(email => email !== campaign.owner.email),
-      subject: 'Underskrifterna är tillgängliga för ”' + campaign.title + '”',
-      text: `PDF-filen för ”${campaign.title}” är klar. Den innehåller de underskrifter som var bekräftade när begäran kom in ${requested}.
-
-Öppna kampanjens hanteringssida och välj Skriv ut eller Ladda ner PDF. Logga in med din e-postadress om du inte redan har en aktiv session.
-
-${link}`,
-    });
-  } catch {
-    await db().signatureRequest.updateMany({
-      where: { id, releaseNotificationStartedAt: now }, data: { releaseNotificationStartedAt: null },
-    });
-    return 'mail-failed';
-  }
-  await db().signatureRequest.updateMany({
-    where: { id, releaseNotificationStartedAt: now },
-    data: { releaseNotifiedAt: new Date(), releaseNotificationStartedAt: null },
-  });
-  return 'released';
+  return queued.count ? 'queued' : 'unchanged';
 }

@@ -25,6 +25,9 @@ jobs:
           npx --no-install prisma validate
           npx --no-install prisma generate
           npm run build
+          npx --no-install esbuild scripts/signature-pdf-worker.ts --bundle --platform=node --packages=external \
+            --define:import.meta.url=workerModuleUrl --banner:js='const workerModuleUrl = require("node:url").pathToFileURL(__filename).href;' \
+            --outfile=.next/standalone/signature-pdf-worker.cjs
           cp -a .next/static .next/standalone/.next/static
           mkdir -p .next/standalone/migration-runtime
           cp -a prisma prisma.config.ts .next/standalone/migration-runtime/

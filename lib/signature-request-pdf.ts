@@ -44,7 +44,8 @@ export async function signatureRequestPdf(request: Request, requestedAt: Date, c
     header();
 
     for (;;) {
-      if (request.signal.aborted || pdf.destroyed) break;
+      request.signal.throwIfAborted();
+      if (pdf.destroyed) return;
       const batch = await db().signature.findMany({
         where: { ...cutoff, ...(cursor ? { id: { gt: cursor } } : {}) },
         orderBy: { id: 'asc' }, take: 500,

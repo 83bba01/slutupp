@@ -195,8 +195,26 @@ model SignatureRequest {
   releaseNotifiedAt            DateTime?
   campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
+  pdfQueuedAt DateTime?
+  pdfReadyAt DateTime?
+  pdfFailedAt DateTime?
+  pdfAccess SignaturePdfAccess[]
+
+  @@index([pdfReadyAt, pdfFailedAt, pdfQueuedAt], map: "signature_pdf_queue_idx")
   @@index([requestedAt])
   @@index([campaignId, email, requestedAt])
+}
+
+model SignaturePdfAccess {
+  id         String           @id @default(cuid()) @db.VarChar(30)
+  requestId  String           @db.VarChar(30)
+  request    SignatureRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  actorEmail String           @db.VarChar(254)
+  download   Boolean
+  createdAt  DateTime         @default(now())
+
+  @@index([requestId, createdAt])
+  @@index([createdAt])
 }
 
 model CommentReport {

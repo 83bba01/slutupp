@@ -1,5 +1,8 @@
 import { GET as campaignSignaturePdf } from '../../../kampanj/[slug]/hantera/underskrifter/[id]/route';
-import { signatureRequestPdf } from '../../../../lib/signature-request-pdf';
+import { pdfDirectory, storedSignaturePdf } from '../../../../lib/signature-pdf-files';
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { contactCampaign } from '../../../../lib/campaign-contact';
 import { createCommentReport } from '../../../../lib/comment-reports';
 import { readFile } from 'node:fs/promises';
@@ -49,6 +52,7 @@ export async function POST(request: Request) {
       publicationToken = new URL(link).searchParams.get('token');
     },
   );
+  let pdfId: string | undefined;
   try {
     async function capture(send: (captureMail: (message: ReturnType<typeof confirmationEmail>) => Promise<void>) => Promise<void>) {
       let token: string | null = null;
@@ -172,14 +176,23 @@ export async function POST(request: Request) {
     const printout = await db().signatureRequest.findFirstOrThrow({
       where: { campaignId: campaign.id, email: ownerEmail },
     });
-    await db().signatureRequest.update({ where: { id: printout.id }, data: { releasedAt: new Date() } });
+    pdfId = printout.id;
+    await db().signatureRequest.update({ where: { id: printout.id }, data: {
+      pdfQueuedAt: new Date(), releaseNotifiedAt: new Date(),
+    } });
+    let job = printout;
+    for (let attempt = 0; attempt < 20 && !job.pdfReadyAt && !job.pdfFailedAt; attempt += 1) {
+      await delay(700);
+      job = await db().signatureRequest.findUniqueOrThrow({ where: { id: printout.id } });
+    }
+    if (!job.pdfReadyAt || !job.releasedAt) throw new Error('Background worker did not release the requested PDF');
     const pdfRequest = new Request('https://tstv2.slutupp.se/kampanj/' + campaign.slug +
       '/hantera/underskrifter/' + printout.id + '?download=1');
     const anonymousPdf = await campaignSignaturePdf(pdfRequest, {
       params: Promise.resolve({ slug: campaign.slug, id: printout.id }),
     });
     if (anonymousPdf.status !== 404) throw new Error('A released signature PDF must require access');
-    const pdf = await signatureRequestPdf(pdfRequest, printout.requestedAt, campaign);
+    const pdf = await storedSignaturePdf(pdfRequest, { ...job, campaign }, ownerEmail);
     if (!pdf.headers.get('cache-control')?.includes('no-store') ||
         !pdf.headers.get('content-disposition')?.startsWith('attachment') ||
         Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString() !== '%PDF-') {
@@ -217,6 +230,7 @@ export async function POST(request: Request) {
 
     return Response.json({ campaign: 'email-confirmed', access: 'verified', archive: 'verified', reports: 'verified', contact: 'verified', mail: 'captured', before: 0, after: 1 });
   } finally {
+    if (pdfId) await rm(join(pdfDirectory(), pdfId + '.pdf'), { force: true });
     await db().$transaction([
       db().signature.deleteMany({ where: { campaignId: campaign.id } }),
       db().campaignCategory.deleteMany({ where: { campaignId: campaign.id } }),

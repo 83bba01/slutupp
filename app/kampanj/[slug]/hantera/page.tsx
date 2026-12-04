@@ -1,3 +1,4 @@
+import { pdfRetentionMs } from '../../../../lib/signature-pdf-files';
 import { campaignLinkFields, readCampaignLinks } from '../../../../lib/campaign-fields';
 import { CampaignAddress } from '../../../../components/campaign-map';
 import { checkMapAddress } from '../../../../lib/google-maps';
@@ -164,7 +165,7 @@ export default async function ManagePage({ params, searchParams }: {
     db().category.findMany({ orderBy: { name: 'asc' } }),
     db().campaignChange.findMany({ where: { campaignId: access.campaign.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (historyPage - 1) * 50, take: 51 }),
     db().signatureRequest.findMany({
-      where: { campaignId: access.campaign.id, releasedAt: { not: null } },
+      where: { campaignId: access.campaign.id, releasedAt: { not: null }, pdfReadyAt: { gt: new Date(Date.now() - pdfRetentionMs) } },
       orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
       select: { id: true, requestedAt: true },
     }),
@@ -181,6 +182,7 @@ export default async function ManagePage({ params, searchParams }: {
     {status && status !== 'links-saved' && status !== 'links-invalid' && <p role="status">{status === 'saved' ? 'Ändringarna är sparade.'
       : status === 'archive-confirm' ? 'Skriv RADERA för att bekräfta.'
       : status === 'image-invalid' ? 'Välj en giltig JPEG-, PNG- eller WebP-bild på högst 4 MB.'
+      : status === 'signatures-limited' ? 'En begäran har nyligen skickats. Vänta 15 minuter innan du skickar en ny.'
       : status === 'signatures-sent' ? 'Din begäran har registrerats och admin har aviserats.'
       : status === 'signatures-pending' ? 'Din begäran har registrerats. Mejlet till admin kunde inte skickas.'
       : status === 'requested-owner' ? 'En länk skickas om åtgärden är tillgänglig.'
