@@ -30,8 +30,7 @@ jobs:
           tar --exclude='./next' --exclude='./@next' --exclude='./@img' --exclude='./sharp' -cf "$RUNNER_TEMP/migration-dependencies.tar" -C node_modules .
           mkdir .next/standalone/migration-runtime/node_modules
           tar -xf "$RUNNER_TEMP/migration-dependencies.tar" -C .next/standalone/migration-runtime/node_modules
-          tar -czf "$RUNNER_TEMP/slutupp.tar.gz" -C .next/standalone .
-      - name: Verify host and deploy staging
+      - name: Deploy and verify staging signature flow
         shell: bash
         env:
           SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
@@ -57,6 +56,10 @@ jobs:
           ssh_options=(-p 22 -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 -o UserKnownHostsFile="$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i "$ssh_dir/key")
           target=konsult2@naga.oderland.com
           release="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          smoke_key=$(openssl rand -hex 32)
+          echo "::add-mask::$smoke_key"
+          printf '%s' "$smoke_key" > .next/standalone/.smoke-key
+          tar -czf "$RUNNER_TEMP/slutupp.tar.gz" -C .next/standalone .
           ssh "${ssh_options[@]}" "$target" "
             set -eu
             cd \"\$HOME/apps/slutupp/tstv2.slutupp.se\"
@@ -70,10 +73,18 @@ jobs:
           " < "$RUNNER_TEMP/slutupp.tar.gz"
           for attempt in {1..12}; do
             if curl -fsS --max-time 10 https://tstv2.slutupp.se/api/health/database | grep -Fx '{"database":"ok"}' >/dev/null; then
-              exit 0
+              result=$(curl -fsS --max-time 40 --request POST -H "Authorization: $smoke_key" https://tstv2.slutupp.se/api/internal/staging-smoke) || break
+              if [[ "$result" == '{"campaign":"created","mail":"captured","before":0,"after":1}' ]] &&
+                 curl -fsS --max-time 10 https://tstv2.slutupp.se/kampanj/testkampanj | grep -F 'SlutUpps testkampanj' >/dev/null; then
+                ssh "${ssh_options[@]}" "$target" "rm -f apps/slutupp/tstv2.slutupp.se/releases/$release/.smoke-key"
+                printf '%s\n' "$result"
+                exit 0
+              fi
+              break
             fi
             sleep 5
           done
           ssh "${ssh_options[@]}" "$target" 'cd "$HOME/apps/slutupp/tstv2.slutupp.se" && mv tmp/app.js.previous app.js && touch tmp/restart.txt'
+          ssh "${ssh_options[@]}" "$target" "rm -f apps/slutupp/tstv2.slutupp.se/releases/$release/.smoke-key"
           echo 'HTTPS verification failed. Restored previous startup file.'
           exit 1

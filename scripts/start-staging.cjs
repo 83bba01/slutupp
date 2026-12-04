@@ -26,4 +26,6 @@ if (!existsSync(marker)) {
   writeFileSync(marker, '');
 }
 
+process.env.SLUTUPP_STAGING = '1';
+process.env.STAGING_SMOKE_KEY_PATH = join(__dirname, '.smoke-key');
 require('./server.js');
