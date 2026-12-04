@@ -256,7 +256,7 @@ export default async function CampaignPage({ params, searchParams }: {
         value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />}
     </nav>}
     <CampaignTimeline milestones={campaign.milestones} now={now} />
-    {campaign.status === 'published' && <section id="skriv-under" tabIndex={-1} aria-labelledby="sign-campaign-heading" data-sign-status={status && messages[status] ? status : undefined}>
+    {campaign.status === 'published' && <section id="skriv-under" aria-labelledby="sign-campaign-heading" data-sign-status={status && messages[status] ? status : undefined}>
       <h2 id="sign-campaign-heading">Skriv under</h2>
       <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
       {status && messages[status] && <p role="status">{messages[status]}</p>}
