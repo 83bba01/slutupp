@@ -122,7 +122,7 @@ export default async function CampaignPage({ params, searchParams }: {
     if (!firstName || firstName.length > 100 || !lastName || lastName.length > 100 ||
       email.length > 254 || !/^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(email) ||
       !postalCode || postalCode.length > 20 || !['', 'SE', 'NO', 'FI', 'DK'].includes(countryCode) ||
-      comment.length > 1000 || !['yes', 'no'].includes(optIn)) redirect(url + '?status=invalid');
+      comment.length > 1000 || !['yes', 'no'].includes(optIn)) redirect(url + '?status=invalid#skriv-under');
 
     try {
       await requestSignature(slug, {
@@ -130,9 +130,9 @@ export default async function CampaignPage({ params, searchParams }: {
         comment: comment || null, emailUpdatesOptIn: optIn === 'yes',
       }, sendConfirmationEmail);
     } catch {
-      redirect(url + '?status=failed');
+      redirect(url + '?status=failed#skriv-under');
     }
-    redirect(url + '?status=sent');
+    redirect(url + '?status=sent#skriv-under');
   }
 
   const siteKey = process.env.RECAPTCHA_SECRET_KEY ? process.env.RECAPTCHA_SITE_KEY ?? '' : '';
@@ -219,7 +219,7 @@ export default async function CampaignPage({ params, searchParams }: {
         </strong><time dateTime={signature.createdAt.toISOString()}>{elapsedTime(signature.createdAt, now)}</time>
       </li>)}</ul>
     </section>}
-    {campaign.status === 'published' && <section id="skriv-under" tabIndex={-1} aria-labelledby="sign-campaign-heading">
+    {campaign.status === 'published' && <section id="skriv-under" tabIndex={-1} aria-labelledby="sign-campaign-heading" data-sign-status={status && messages[status] ? status : undefined}>
       <h2 id="sign-campaign-heading">Skriv under</h2>
       <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
       {status && messages[status] && <p role="status">{messages[status]}</p>}
@@ -276,6 +276,8 @@ export default async function CampaignPage({ params, searchParams }: {
         {goal && <small>Mål: {goal.threshold.toLocaleString('sv-SE')}</small>}
       </div>
       <a className="site-cta" href="#skriv-under">Skriv under</a>
+      {goal && <progress className="mobile-sign-progress" aria-label="Framsteg mot målet"
+        value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />}
     </nav>}
     <CampaignTimeline milestones={campaign.milestones} now={now} />
   </main>;
