@@ -20,6 +20,7 @@ jobs:
       - name: Build Next.js
         run: |
           npm ci --no-audit --no-fund
+          npx --no-install prisma validate
           npx --no-install prisma generate
           npm run build
           cp -a .next/static .next/standalone/.next/static
