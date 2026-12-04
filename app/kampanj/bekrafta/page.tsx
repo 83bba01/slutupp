@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { requestManagement } from '../../../lib/campaign-access';
 import { confirmCampaignPublication } from '../../../lib/campaigns';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,7 @@ export default async function ApproveCampaign({ searchParams }: {
 
   async function approve() {
     'use server';
-    const slug = await confirmCampaignPublication(token ?? '');
+    const slug = await confirmCampaignPublication(typeof token === 'string' ? token : '', requestManagement);
     redirect(slug ? '/kampanj/' + encodeURIComponent(slug) : '/kampanj/bekrafta');
   }
 

@@ -1,0 +1,245 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { Campaign, Prisma } from '../generated/prisma/client';
+import { db } from './db';
+import { sendMail } from './mail';
+import { generateSwishQr } from './swish';
+
+type Purpose = 'manage' | 'invite' | 'swish' | 'owner-change' | 'owner-accept';
+type Store = Prisma.TransactionClient;
+const transaction = <T>(run: (store: Store) => Promise<T>) =>
+  db().$transaction(run, { isolationLevel: 'ReadCommitted' });
+const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+const newToken = () => randomBytes(32).toString('base64url');
+const validToken = (token: string) => /^[\w-]{43}$/.test(token);
+export const validEmail = (email: string) => email.length <= 254 && /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(email);
+
+const campaignSelect = {
+  id: true, slug: true, status: true, owner: { select: { email: true } },
+} satisfies Prisma.CampaignSelect;
+type CampaignAccess = Prisma.CampaignGetPayload<{ select: typeof campaignSelect }>;
+
+async function role(store: Store, campaign: CampaignAccess, email: string) {
+  if (campaign.status === 'draft') return null;
+  if (campaign.owner.email === email) return 'owner' as const;
+  const editor = await store.campaignEditor.findUnique({ where: { campaignId_email: { campaignId: campaign.id, email } } });
+  if (editor?.acceptedAt) return 'editor' as const;
+  const admins = process.env.SLUTUPP_STAGING === '1' ? process.env.CAMPAIGN_ADMIN_EMAILS?.split(',').map(value => value.trim().toLowerCase()) : undefined;
+  return admins?.includes(email) ? 'admin' as const : null;
+}
+
+export const sessionCookie = (slug: string) => 'slutupp-manage-' + digest(slug).slice(0, 16);
+
+async function lock(store: Store, id: string) {
+  await store.$queryRaw`SELECT id FROM Campaign WHERE id = ${id} FOR UPDATE`;
+}
+
+export async function sessionAccess(slug: string, token: string, store: Store = db(), write = false) {
+  if (!validToken(token)) return null;
+  let campaign = await store.campaign.findUnique({ where: { slug }, select: campaignSelect });
+  if (!campaign) return null;
+  if (write) {
+    await lock(store, campaign.id);
+    campaign = await store.campaign.findUniqueOrThrow({ where: { slug }, select: campaignSelect });
+  }
+  const credential = await store.campaignCredential.findUnique({ where: { hash: digest(token) } });
+  if (!credential || credential.campaignId !== campaign.id || credential.purpose !== 'session' || credential.expiresAt <= new Date()) return null;
+  const access = await role(store, campaign, credential.email);
+  return access ? { campaign, email: credential.email, role: access } : null;
+}
+
+export async function logChange(store: Store, campaignId: string, actorEmail: string, field: string, before: string | null, after: string | null) {
+  await store.campaignChange.create({ data: { campaignId, actorEmail, field, before, after } });
+}
+
+async function link(store: Store, campaignId: string, email: string, purpose: Purpose, value?: string) {
+  const now = new Date();
+  const previous = await store.campaignCredential.findFirst({
+    where: { campaignId, email, purpose, createdAt: { gte: new Date(+now - 60000) } },
+  });
+  if (previous) return null;
+  await store.campaignCredential.deleteMany({ where: { campaignId, email, purpose } });
+  const token = newToken();
+  await store.campaignCredential.create({
+    data: { campaignId, email, purpose, value, hash: digest(token), expiresAt: new Date(+now + (purpose === 'invite' ? 1440 : 20) * 60000) },
+  });
+  return { token, email, purpose };
+}
+
+type MailLink = NonNullable<Awaited<ReturnType<typeof link>>>;
+async function deliver(entry: MailLink | null, send: typeof sendMail = sendMail) {
+  if (!entry) return;
+  const url = new URL('/kampanj/atkomst', process.env.APP_URL ?? 'https://tstv2.slutupp.se');
+  url.searchParams.set('token', entry.token);
+  const subject = {
+    manage: 'Hantera din kampanj på SlutUpp', invite: 'Inbjudan till en kampanj på SlutUpp',
+    swish: 'Bekräfta nytt Swish-nummer', 'owner-change': 'Bekräfta ändring av ägarens e-postadress',
+    'owner-accept': 'Verifiera din nya ägaradress på SlutUpp',
+  }[entry.purpose];
+  try {
+    await send({ from: process.env.MAIL_FROM ?? 'SlutUpp <noreply@tstv2.slutupp.se>', to: entry.email,
+      subject, text: `${subject}. Öppna länken och godkänn på sidan.\n\n${url}\n\nLänken kan användas en gång.` });
+  } catch (error) {
+    await db().campaignCredential.deleteMany({ where: { hash: digest(entry.token) } });
+    throw error;
+  }
+}
+
+export async function requestManagement(slug: string, email: string, send?: typeof sendMail) {
+  const entry = await transaction(async tx => {
+    const found = await tx.campaign.findUnique({ where: { slug }, select: { id: true } });
+    if (!found) return null;
+    await lock(tx, found.id);
+    const campaign = await tx.campaign.findUniqueOrThrow({ where: { slug }, select: campaignSelect });
+    if (!await role(tx, campaign, email)) return null;
+    return link(tx, campaign.id, email, 'manage');
+  });
+  await deliver(entry, send);
+}
+
+export async function requestOwnerAction(slug: string, session: string, purpose: 'invite' | 'swish' | 'owner-change', value: string, send?: typeof sendMail) {
+  const entry = await transaction(async tx => {
+    const access = await sessionAccess(slug, session, tx, true);
+    if (access?.role !== 'owner') return null;
+    const { campaign, email } = access;
+    if (purpose === 'invite') {
+      if (value === email) return null;
+      const editor = await tx.campaignEditor.upsert({
+        where: { campaignId_email: { campaignId: campaign.id, email: value } },
+        create: { campaignId: campaign.id, email: value }, update: {},
+      });
+      if (editor.acceptedAt) return null;
+      const invitation = await link(tx, campaign.id, value, 'invite');
+      if (invitation) await logChange(tx, campaign.id, email, 'invitation', null, value);
+      return invitation;
+    }
+    if (purpose === 'owner-change' && value === email) return null;
+    if (purpose === 'owner-change') await tx.campaignCredential.deleteMany({ where: { campaignId: campaign.id, purpose: 'owner-accept' } });
+    return link(tx, campaign.id, email, purpose, value);
+  });
+  await deliver(entry, send);
+}
+
+export async function removeEditor(slug: string, session: string, email: string) {
+  await transaction(async tx => {
+    const access = await sessionAccess(slug, session, tx, true);
+    if (access?.role !== 'owner') return;
+    const campaignId = access.campaign.id;
+    const removed = await tx.campaignEditor.deleteMany({ where: { campaignId, email } });
+    if (!removed.count) return;
+    await tx.campaignCredential.deleteMany({ where: { campaignId, email } });
+    await logChange(tx, campaignId, access.email, 'accessRemoved', email, null);
+  });
+}
+
+export async function revokeSession(slug: string, token: string) {
+  if (!validToken(token)) return;
+  await db().campaignCredential.deleteMany({ where: { hash: digest(token), purpose: 'session', campaign: { slug } } });
+}
+
+export async function inspectLink(token: string) {
+  if (!validToken(token)) return null;
+  return db().campaignCredential.findFirst({
+    where: { hash: digest(token), expiresAt: { gt: new Date() }, purpose: { not: 'session' } },
+    include: { campaign: { select: { title: true, slug: true, shortCode: true } } },
+  });
+}
+
+export async function redeemLink(token: string, generateQr = generateSwishQr, send?: typeof sendMail) {
+  const initial = await inspectLink(token);
+  if (!initial) return null;
+  const message = initial.purpose === 'swish' ? Array.from('Donation SlutUpp: ' + initial.campaign.title).slice(0, 50).join('') : null;
+  const qr = message && initial.value && initial.value !== '-' ? await generateQr(initial.value, message) : null;
+
+  const result = await transaction(async tx => {
+    const campaignId = initial.campaignId;
+    await lock(tx, campaignId);
+    const entry = await tx.campaignCredential.findUnique({ where: { hash: initial.hash } });
+    if (!entry || entry.expiresAt <= new Date()) return null;
+    const campaign = await tx.campaign.findUniqueOrThrow({ where: { id: campaignId }, select: campaignSelect });
+    if (campaign.status === 'draft') return null;
+    const { email, purpose, value } = entry;
+
+    if (purpose === 'invite') {
+      const accepted = await tx.campaignEditor.updateMany({
+        where: { campaignId, email, acceptedAt: null }, data: { acceptedAt: new Date() },
+      });
+      if (!accepted.count) return null;
+      await logChange(tx, campaignId, email, 'invitationAccepted', null, email);
+    } else if (purpose === 'owner-accept') {
+      if (campaign.owner.email !== value) return null;
+      const owner = await tx.user.upsert({ where: { email }, update: {}, create: { email } });
+      await tx.campaign.update({ where: { id: campaignId }, data: { ownerId: owner.id } });
+      await tx.campaignEditor.deleteMany({ where: { campaignId, email } });
+      await tx.campaignCredential.deleteMany({ where: { campaignId, OR: [{ email: value }, { purpose: 'owner-accept' }] } });
+      await logChange(tx, campaignId, email, 'ownerEmail', value, email);
+    } else if (purpose === 'owner-change' || purpose === 'swish') {
+      if (campaign.owner.email !== email || !value) return null;
+      if (purpose === 'owner-change') {
+        const next = await link(tx, campaignId, value, 'owner-accept', email);
+        if (!next) return null;
+        return { slug: campaign.slug, next, consumed: entry.hash };
+      }
+      const previous = await tx.campaign.findUniqueOrThrow({ where: { id: campaignId }, select: { swishPhoneNumber: true } });
+      const number = value === '-' ? null : value;
+      await tx.campaign.update({ where: { id: campaignId }, data: {
+        swishPhoneNumber: number, swishQr: qr, swishMessage: number ? message : null,
+      } });
+      await logChange(tx, campaignId, email, 'swishPhoneNumber', previous.swishPhoneNumber, number);
+    } else if (purpose !== 'manage' || !await role(tx, campaign, email)) {
+      return null;
+    }
+
+    await tx.campaignCredential.deleteMany({ where: { hash: entry.hash } });
+    if (purpose === 'swish') return { slug: campaign.slug };
+    const session = newToken();
+    await tx.campaignCredential.create({ data: {
+      campaignId, email, purpose: 'session', hash: digest(session), expiresAt: new Date(Date.now() + 2 * 3600000),
+    } });
+    return { slug: campaign.slug, session };
+  });
+  if (result && 'next' in result && result.next) {
+    await deliver(result.next, send);
+    await db().campaignCredential.deleteMany({ where: { hash: result.consumed } });
+    return { slug: result.slug, sent: true };
+  }
+  return result;
+}
+
+export const editableFields = ['title', 'organizerName', 'recipient', 'body', 'locationAddress',
+  'facebookGroupUrl', 'facebookPageUrl', 'instagramUrl', 'telegramGroupUrl', 'whatsappGroupUrl',
+  'signalGroupUrl', 'websiteUrl'] as const;
+export type EditFields = Pick<Campaign, typeof editableFields[number]>;
+
+export async function editCampaign(slug: string, session: string, data: EditFields, categoryIds: number[], ownerData: {
+  status: 'published' | 'closed'; visibility: 'public' | 'hidden';
+}) {
+  return transaction(async tx => {
+    const access = await sessionAccess(slug, session, tx, true);
+    if (!access || access.role === 'admin') return false;
+    const campaignId = access.campaign.id;
+    const previous = await tx.campaign.findUniqueOrThrow({
+      where: { id: campaignId }, include: { categories: { include: { category: true } } },
+    });
+    const categories = await tx.category.findMany({ where: { id: { in: categoryIds } }, orderBy: { name: 'asc' } });
+    if (!categories.length || categories.length !== categoryIds.length) return false;
+    const previousCategories = previous.categories.map(item => item.category.name).sort().join(', ');
+    const nextCategories = categories.map(item => item.name).sort().join(', ');
+    const changes: Partial<Record<typeof editableFields[number] | 'status' | 'visibility', string | null>> = {
+      ...data, ...(access.role === 'owner' ? ownerData : {}),
+    };
+    for (const [field, value] of Object.entries(changes)) {
+      const oldValue = previous[field as keyof typeof changes];
+      if (oldValue !== value) await logChange(tx, campaignId, access.email, field, oldValue, value);
+    }
+    if (previousCategories !== nextCategories) {
+      await logChange(tx, campaignId, access.email, 'categories', previousCategories, nextCategories);
+      await tx.campaignCategory.deleteMany({ where: { campaignId } });
+      await tx.campaignCategory.createMany({ data: categoryIds.map(categoryId => ({ campaignId, categoryId })) });
+    }
+    await tx.campaign.update({ where: { id: campaignId }, data: {
+      ...changes,
+      ...(access.role === 'owner' && previous.status !== ownerData.status ? { closedAt: ownerData.status === 'closed' ? new Date() : null } : {}),
+    } as Prisma.CampaignUpdateInput });
+    return true;
+  });
+}

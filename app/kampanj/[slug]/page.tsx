@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { db } from '../../../lib/db';
 import { requestSignature } from '../../../lib/signatures';
@@ -19,7 +20,10 @@ export default async function CampaignPage({ params, searchParams }: {
   const { status } = await searchParams;
   const campaign = await db().campaign.findUnique({
     where: { slug },
-    select: { title: true, organizerName: true, recipient: true, locationAddress: true, body: true, status: true, confirmedSignatureCount: true },
+    select: { title: true, organizerName: true, recipient: true, locationAddress: true, swishMessage: true,
+      history: { where: { field: 'title' }, select: { before: true, after: true, createdAt: true },
+        orderBy: { createdAt: 'desc' }, take: 10 },
+      body: true, status: true, confirmedSignatureCount: true },
   });
   if (!campaign || campaign.status === 'draft') notFound();
 
@@ -58,6 +62,17 @@ export default async function CampaignPage({ params, searchParams }: {
       {campaign.locationAddress && <p>Plats: {campaign.locationAddress}</p>}
       <p className="campaign-body">{campaign.body}</p>
       <p><strong>{new Intl.NumberFormat('sv-SE').format(campaign.confirmedSignatureCount)}</strong> bekräftade underskrifter</p>
+      {campaign.swishMessage && <section>
+        <h2>Stöd kampanjen med Swish</h2>
+        <a href={'/kampanj/' + slug + '/swish'} className="swish-mobile" aria-label="Öppna Swish">
+          <img width={160} height={160} alt="Swish-QR" src={'/kampanj/' + slug + '/swish-qr'} />
+        </a>
+        <img className="swish-desktop" width={160} height={160} alt="Skanna QR-koden med Swish" src={'/kampanj/' + slug + '/swish-qr'} />
+      </section>}
+      {campaign.history.length > 0 && <details><summary>Tidigare rubriker</summary>
+        <ul>{campaign.history.map((change, index) => <li key={index}>{change.before} → {change.after}</li>)}</ul>
+      </details>}
+      <p><Link href={'/kampanj/' + slug + '/hantera'}>Hantera kampanj</Link></p>
     </article>
     {campaign.status === 'published' && <section>
       <h2>Skriv under</h2>

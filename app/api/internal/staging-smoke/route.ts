@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import nodemailer from 'nodemailer';
 import { confirmCampaignPublication, matchesKey, publishCampaign, requestCampaignPublication } from '../../../../lib/campaigns';
+import { redeemLink, removeEditor, requestManagement, requestOwnerAction, sessionAccess } from '../../../../lib/campaign-access';
 import { db } from '../../../../lib/db';
 import { campaignPublicationEmail, confirmationEmail } from '../../../../lib/mail';
 import { confirmSignature, requestSignature } from '../../../../lib/signatures';
@@ -24,6 +25,10 @@ export async function POST(request: Request) {
     await publishCampaign({ ...input, slug: 'testkampanj' });
   }
 
+  if (!await db().campaign.findUnique({ where: { slug: 'publik-demo' }, select: { id: true } })) {
+    await publishCampaign({ ...input, slug: 'publik-demo', title: 'Publik testkampanj', visibility: 'public' });
+  }
+
   const mail = nodemailer.createTransport({ jsonTransport: true });
   const { categoryIds, title, organizerName, recipient, body } = input;
   const locationAddress = 'Sveavägen 10, Stockholm';
@@ -39,10 +44,46 @@ export async function POST(request: Request) {
     },
   );
   try {
+    async function capture(send: (captureMail: (message: ReturnType<typeof confirmationEmail>) => Promise<void>) => Promise<void>) {
+      let token: string | null = null;
+      await send(async message => {
+        const link = message.text.match(/^https?:\/\/\S+$/m)?.[0];
+        if (link) token = new URL(link).searchParams.get('token');
+      });
+      if (!token) throw new Error('Management email missing');
+      return token;
+    }
+
     if (campaign.status !== 'draft' || campaign.locationAddress !== locationAddress || !publicationToken ||
         await confirmCampaignPublication(publicationToken) !== campaign.slug) {
       throw new Error('Campaign publication verification failed');
     }
+    const ownerEmail = 'staging-smoke@example.invalid';
+    const editorEmail = 'staging-editor@example.invalid';
+    const ownerLink = await capture(send => requestManagement(campaign.slug, ownerEmail, send));
+    const owner = await redeemLink(ownerLink);
+    if (!owner || !('session' in owner) || !owner.session || await redeemLink(ownerLink)) {
+      throw new Error('Owner link must be single-use');
+    }
+    const ownerSession = owner.session;
+    const invitation = await capture(send => requestOwnerAction(campaign.slug, ownerSession, 'invite', editorEmail, send));
+    const editor = await redeemLink(invitation);
+    if (!editor || !('session' in editor) || !editor.session ||
+        (await sessionAccess(campaign.slug, editor.session))?.role !== 'editor') {
+      throw new Error('Editor access missing');
+    }
+    await removeEditor(campaign.slug, ownerSession, editorEmail);
+    if (await sessionAccess(campaign.slug, editor.session)) throw new Error('Editor session was not revoked');
+
+    const swish = await capture(send => requestOwnerAction(campaign.slug, ownerSession, 'swish', '+46701234567', send));
+    const beforeSwish = await db().campaign.findUniqueOrThrow({ where: { id: campaign.id } });
+    if (beforeSwish.swishPhoneNumber || beforeSwish.swishQr) throw new Error('Unconfirmed Swish change was exposed');
+    const samplePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=', 'base64');
+    await redeemLink(swish, async () => samplePng);
+    const afterSwish = await db().campaign.findUniqueOrThrow({ where: { id: campaign.id } });
+    if (afterSwish.swishPhoneNumber !== '+46701234567' || !afterSwish.swishQr ||
+        !Buffer.from(afterSwish.swishQr).equals(samplePng)) throw new Error('Confirmed Swish change was not stored');
+
     let confirmationLink: URL | undefined;
     const fields = {
       firstName: 'Test', lastName: 'Undertecknare', email: 'staging-smoke@example.invalid',
@@ -75,7 +116,7 @@ export async function POST(request: Request) {
       throw new Error('Signature verification failed');
     }
 
-    return Response.json({ campaign: 'email-confirmed', mail: 'captured', before: 0, after: 1 });
+    return Response.json({ campaign: 'email-confirmed', access: 'verified', mail: 'captured', before: 0, after: 1 });
   } finally {
     await db().$transaction([
       db().signature.deleteMany({ where: { campaignId: campaign.id } }),

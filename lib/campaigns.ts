@@ -19,6 +19,7 @@ type CampaignInput = {
   body: string;
   categoryIds: number[];
   locationAddress?: string;
+  visibility?: 'hidden' | 'public';
 };
 
 async function createCampaign(input: CampaignInput, email: string, publication?: { publicationTokenHash: string; publicationExpiresAt: Date }) {
@@ -38,7 +39,7 @@ async function createCampaign(input: CampaignInput, email: string, publication?:
       return await db().campaign.create({
         data: {
           ...campaign, shortCode, ownerId: owner.id, status: publication ? 'draft' : 'published',
-          visibility: 'hidden', publishedAt: publication ? null : new Date(),
+          visibility: campaign.visibility ?? 'hidden', publishedAt: publication ? null : new Date(),
           ...publication,
           categories: { create: categoryIds.map(categoryId => ({ categoryId })) },
         },
@@ -91,19 +92,21 @@ export async function requestCampaignPublication(
   return campaign;
 }
 
-export async function confirmCampaignPublication(token: string) {
+export async function confirmCampaignPublication(token: string, onPublished?: (slug: string, email: string) => Promise<void>) {
   if (!/^[\w-]{43}$/.test(token)) return null;
   const publicationTokenHash = tokenHash(token);
 
-  return db().$transaction(async tx => {
+  const result = await db().$transaction(async tx => {
     const now = new Date();
-    await tx.campaign.updateMany({
+    const published = await tx.campaign.updateMany({
       where: { publicationTokenHash, status: 'draft', publicationExpiresAt: { gt: now } },
       data: { status: 'published', publishedAt: now, publicationExpiresAt: null },
     });
     const campaign = await tx.campaign.findUnique({
-      where: { publicationTokenHash }, select: { slug: true, status: true },
+      where: { publicationTokenHash }, select: { slug: true, status: true, owner: { select: { email: true } } },
     });
-    return campaign?.status === 'published' ? campaign.slug : null;
+    return campaign?.status === 'published' ? { campaign, newlyPublished: !!published.count } : null;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  if (result?.newlyPublished && onPublished) await onPublished(result.campaign.slug, result.campaign.owner.email).catch(() => undefined);
+  return result?.campaign.slug ?? null;
 }

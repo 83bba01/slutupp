@@ -13,3 +13,8 @@ button { justify-self: start; font: inherit; font-weight: 700; color: white; bac
 fieldset { border: 1px solid #939d94; border-radius: .45rem; }
 fieldset label { font-weight: 400; }
 .campaign-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.swish-mobile { display: none; }
+@media (pointer: coarse) {
+  .swish-mobile { display: inline-block; }
+  .swish-desktop { display: none; }
+}

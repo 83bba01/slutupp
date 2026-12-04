@@ -29,7 +29,7 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
       redirect('/kampanj/skapa?status=invalid');
     }
     try {
-      await requestCampaignPublication({ title, organizerName, recipient, body, categoryIds, locationAddress: locationAddress || undefined }, email, sendCampaignPublicationEmail);
+      await requestCampaignPublication({ title, organizerName, recipient, body, categoryIds, visibility: form.get('visibility') === 'hidden' ? 'hidden' : 'public', locationAddress: locationAddress || undefined }, email, sendCampaignPublicationEmail);
     } catch {
       redirect('/kampanj/skapa?status=failed');
     }
@@ -51,6 +51,7 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
       <fieldset><legend>Kategorier</legend>
         {categories.map(category => <label key={category.id}><input type="checkbox" name="categories" value={category.id} /> {category.name}</label>)}
       </fieldset>
+      <label>Synlighet<select name="visibility"><option value="public">Publik</option><option value="hidden">Olistad</option></select></label>
       <button type="submit">Skicka godkännandemejl</button>
     </form>
   </main>;

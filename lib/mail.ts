@@ -12,7 +12,7 @@ export function confirmationEmail(email: string, title: string, token: string) {
   };
 }
 
-async function sendMail(message: ReturnType<typeof confirmationEmail>) {
+export async function sendMail(message: ReturnType<typeof confirmationEmail>) {
   const transport = process.env.SMTP_URL
     ? nodemailer.createTransport(process.env.SMTP_URL)
     : nodemailer.createTransport({ sendmail: true, path: '/usr/sbin/sendmail' });

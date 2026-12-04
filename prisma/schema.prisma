@@ -58,6 +58,11 @@ model Campaign {
   signalGroupUrl          String?             @db.Text
   websiteUrl              String?             @db.Text
   swishPhoneNumber        String?             @db.VarChar(20)
+  swishQr                 Bytes?              @db.MediumBlob
+  swishMessage            String?             @db.VarChar(50)
+  editors                 CampaignEditor[]
+  credentials             CampaignCredential[]
+  history                 CampaignChange[]
   createdAt               DateTime            @default(now())
   updatedAt               DateTime            @updatedAt
   publishedAt             DateTime?
@@ -123,4 +128,40 @@ model CampaignMilestone {
   campaign   Campaign @relation(fields: [campaignId], references: [id])
 
   @@id([campaignId, threshold])
+}
+
+model CampaignEditor {
+  campaignId String   @db.VarChar(30)
+  email      String   @db.VarChar(254)
+  acceptedAt DateTime?
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, email])
+}
+
+model CampaignCredential {
+  hash       String   @id @db.Char(64)
+  campaignId String   @db.VarChar(30)
+  email      String   @db.VarChar(254)
+  purpose    String   @db.VarChar(24)
+  value      String?  @db.VarChar(254)
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, email, purpose])
+  @@index([expiresAt])
+}
+
+model CampaignChange {
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  campaignId String   @db.VarChar(30)
+  actorEmail String   @db.VarChar(254)
+  field      String   @db.VarChar(32)
+  before     String?  @db.LongText
+  after      String?  @db.LongText
+  createdAt  DateTime @default(now())
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, createdAt])
 }
