@@ -26,6 +26,8 @@ fieldset label { font-weight: 400; }
 .share-link input { flex: 1; min-width: 13rem; }
 .share-actions { margin-top: .75rem; }
 .share-actions a { padding: .35rem .6rem; }
+.campaign-sharing .share-actions :is(a, button) { display: inline-flex; align-items: center; gap: .45rem; }
+.campaign-sharing .share-icon { flex: 0 0 auto; }
 .print-campaign-title { display: none; }
 .campaign-cover { display: block; width: 100%; max-height: 32rem; object-fit: contain; margin-bottom: 1rem; }
 @media print {
