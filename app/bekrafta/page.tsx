@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { confirmSignature } from '../../lib/signatures';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { referrer: 'no-referrer' as const };
 
 export default async function ConfirmPage({ searchParams }: {
   searchParams: Promise<{ token?: string; status?: string }>;
