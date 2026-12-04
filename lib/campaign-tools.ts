@@ -33,6 +33,7 @@ export async function adminLogout() {
 
 export async function updateAdminCampaign(slug: string, settings: {
   title: string; organizerName: string; recipient: string; body: string;
+  facebookPageUrl: string | null; facebookGroupUrl: string | null; whatsappGroupUrl: string | null; telegramGroupUrl: string | null;
   visibility: 'public' | 'hidden'; status: 'published' | 'closed';
 }, categoryIds: number[]) {
   const access = await adminAccess();
@@ -45,6 +46,7 @@ export async function updateAdminCampaign(slug: string, settings: {
     if (!credential || credential.expiresAt <= new Date() || !isCampaignAdmin(access.email)) return false;
     const campaign = await tx.campaign.findUniqueOrThrow({
       where: { id: found.id }, select: { title: true, organizerName: true, recipient: true, body: true,
+        facebookPageUrl: true, facebookGroupUrl: true, whatsappGroupUrl: true, telegramGroupUrl: true,
         visibility: true, status: true, categories: { select: { category: { select: { id: true, name: true } } } } },
     });
     if (campaign.status === 'archived' || campaign.status === 'draft') return false;

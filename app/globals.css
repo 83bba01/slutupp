@@ -43,3 +43,8 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 .campaign-list-image { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .5rem; margin-bottom: .85rem; }
 .campaign-category-links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem .7rem; }
 .campaign-goal progress { width: 100%; accent-color: #14583e; }
+.campaign-page-navigation, .campaign-category-filter { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.campaign-category-filter { margin-top: 1rem; }
+.campaign-category-filter a { padding: .3rem .65rem; border: 1px solid #cdd9d0; border-radius: 999px; text-decoration: none; }
+.campaign-category-filter a[aria-current="page"] { color: white; background: #14583e; border-color: #14583e; }
+.campaign-map { display: block; width: 100%; height: auto; margin-bottom: .5rem; border-radius: .5rem; }

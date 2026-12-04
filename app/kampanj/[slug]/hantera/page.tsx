@@ -1,3 +1,5 @@
+import { CampaignAddress } from '../../../../components/campaign-map';
+import { checkMapAddress } from '../../../../lib/google-maps';
 import QRCode from 'qrcode';
 import { CampaignSharing, SwishNumber } from '../../../../components/campaign-sharing';
 import { archiveCampaign, requestSignatures, setCampaignImage } from '../../../../lib/campaign-tools';
@@ -40,6 +42,13 @@ export default async function ManagePage({ params, searchParams }: {
     const email = formValue(form, 'email').toLowerCase();
     if (validEmail(email)) await requestManagement(slug, email).catch(() => undefined);
     redirect(path + '?status=requested');
+  }
+
+  async function checkAddress(address: string) {
+    'use server';
+    if (typeof address !== 'string' || address.length > 512 || !address.trim() ||
+        !await sessionAccess(slug, await readSession(slug))) return 'unavailable';
+    return checkMapAddress(address.trim());
   }
 
   async function save(form: FormData) {
@@ -164,11 +173,13 @@ export default async function ManagePage({ params, searchParams }: {
     {access.role !== 'admin' && <section>
       <h2>Redigera kampanj</h2>
       <form action={save}>
-        {editableFields.filter(field => !field.endsWith('Url')).map(field => <label key={field}>{labels[field]}
+        {editableFields.filter(field => field !== 'locationAddress' && !field.endsWith('Url')).map(field => <label key={field}>{labels[field]}
           {field === 'body' ? <textarea name={field} defaultValue={campaign[field] ?? ''} maxLength={10000} required />
             : <input name={field} defaultValue={campaign[field] ?? ''} type="text"
               required={['title', 'organizerName', 'recipient'].includes(field)} />}
         </label>)}
+        <CampaignAddress value={campaign.locationAddress ?? ''}
+          check={process.env.GOOGLE_MAPS_API ? checkAddress : undefined} />
         <fieldset><legend>Kampanjens länkar</legend>
           {editableFields.filter(field => field.endsWith('Url')).map(field => <label key={field}>{labels[field]}
             <input name={field} type="url" maxLength={2048} defaultValue={campaign[field] ?? ''} placeholder="https://" />

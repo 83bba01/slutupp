@@ -1,3 +1,4 @@
+import { CampaignMap } from '../../../components/campaign-map';
 import { contactCampaign } from '../../../lib/campaign-contact';
 import QRCode from 'qrcode';
 import { CampaignSharing } from '../../../components/campaign-sharing';
@@ -117,13 +118,16 @@ export default async function CampaignPage({ params, searchParams }: {
   }
 
   return <main>
-    <p><Link href="/kampanjer">Alla kampanjer</Link></p>
+    <nav className="campaign-page-navigation" aria-label="Kampanjnavigering">
+      <Link href="/kampanjer">Alla kampanjer</Link>
+      <Link href={campaignPath + '/hantera'}>Hantera kampanj</Link>
+    </nav>
     <article>
       <h1>{campaign.title}</h1>
       {campaign.image && <img className="campaign-cover" src={'/kampanj/' + slug + '/bild'} alt={'Kampanjbild för ' + campaign.title} />}
       <p>Bakom kampanjen: {campaign.organizerName}</p>
       <p>Till: {campaign.recipient}</p>
-      {campaign.locationAddress && <p>Plats: {campaign.locationAddress}</p>}
+
       <p className="campaign-body">{campaign.body}</p>
       <section className="campaign-goal">
         <h2>Underskrifter och mål</h2>
@@ -154,8 +158,9 @@ export default async function CampaignPage({ params, searchParams }: {
       {campaign.history.length > 0 && <details><summary>Tidigare rubriker</summary>
         <ul>{campaign.history.map((change, index) => <li key={index}>{change.before} → {change.after}</li>)}</ul>
       </details>}
-      <p><Link href={'/kampanj/' + slug + '/hantera'}>Hantera kampanj</Link></p>
     </article>
+    {campaign.locationAddress?.trim() && <CampaignMap address={campaign.locationAddress}
+      imagePath={process.env.GOOGLE_MAPS_API ? campaignPath + '/karta' : undefined} />}
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
     <section id="kontakta-kampanjagaren">
       <details open={!!kontakt}>
