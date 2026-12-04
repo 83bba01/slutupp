@@ -15,7 +15,7 @@ const validToken = (token: string) => /^[\w-]{43}$/.test(token);
 export const validEmail = (email: string) => email.length <= 254 && /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(email);
 
 const campaignSelect = {
-  id: true, slug: true, status: true, owner: { select: { email: true } },
+  id: true, slug: true, status: true, publishedAt: true, owner: { select: { email: true } },
 } satisfies Prisma.CampaignSelect;
 type CampaignAccess = Prisma.CampaignGetPayload<{ select: typeof campaignSelect }>;
 
@@ -24,8 +24,12 @@ export function isCampaignAdmin(email: string) {
   return admins?.includes(email) ?? false;
 }
 
+export function canManageCampaign(campaign: Pick<Campaign, 'status' | 'publishedAt'>) {
+  return campaign.status !== 'archived' && (campaign.status !== 'draft' || campaign.publishedAt !== null);
+}
+
 async function role(store: Store, campaign: CampaignAccess, email: string) {
-  if (campaign.status === 'draft' || campaign.status === 'archived') return null;
+  if (!canManageCampaign(campaign)) return null;
   if (campaign.owner.email === email) return 'owner' as const;
   const editor = await store.campaignEditor.findUnique({ where: { campaignId_email: { campaignId: campaign.id, email } } });
   if (editor?.acceptedAt) return 'editor' as const;
@@ -50,7 +54,7 @@ export async function sessionAccess(slug: string, token: string, store: Store = 
   if (!credential || credential.expiresAt <= new Date()) return null;
   if ((credential.purpose === 'admin-session' || (credential.purpose === 'session' && credential.campaignId !== campaign.id)) &&
       isCampaignAdmin(credential.email) &&
-      (campaign.status === 'published' || campaign.status === 'closed')) {
+      canManageCampaign(campaign)) {
     return { campaign, email: credential.email, role: 'admin' as const, isAdmin: true };
   }
   if (credential.purpose !== 'session' || credential.campaignId !== campaign.id) return null;
@@ -168,7 +172,7 @@ export async function redeemLink(token: string, generateQr = generateSwishQr, se
     const entry = await tx.campaignCredential.findUnique({ where: { hash: initial.hash } });
     if (!entry || entry.expiresAt <= new Date()) return null;
     const campaign = await tx.campaign.findUniqueOrThrow({ where: { id: campaignId }, select: campaignSelect });
-    if (campaign.status === 'draft' || campaign.status === 'archived') return null;
+    if (!canManageCampaign(campaign)) return null;
     const { email, purpose, value } = entry;
 
     if (purpose === 'invite') {
@@ -229,9 +233,17 @@ export async function saveCampaignLinks(slug: string, session: string, links: Ca
   });
 }
 
-export async function editCampaign(slug: string, session: string, data: EditFields, categoryIds: number[], ownerData: {
-  status: 'published' | 'closed'; visibility: 'public' | 'hidden';
-}) {
+export type CampaignState = { status: 'draft' | 'published' | 'closed'; visibility: 'public' | 'hidden' };
+
+export function campaignStatusUpdate(previous: Campaign['status'], next: CampaignState['status']) {
+  if (previous === next) return {};
+  return {
+    closedAt: next === 'closed' ? new Date() : null,
+    ...(next === 'draft' ? { publicationTokenHash: null, publicationExpiresAt: null } : {}),
+  };
+}
+
+export async function editCampaign(slug: string, session: string, data: EditFields, categoryIds: number[], ownerData: CampaignState) {
   return transaction(async tx => {
     const access = await sessionAccess(slug, session, tx, true);
     if (!access) return false;
@@ -258,7 +270,7 @@ export async function editCampaign(slug: string, session: string, data: EditFiel
     }
     await tx.campaign.update({ where: { id: campaignId }, data: {
       ...changes,
-      ...(canChangeStatus && previous.status !== ownerData.status ? { closedAt: ownerData.status === 'closed' ? new Date() : null } : {}),
+      ...(canChangeStatus ? campaignStatusUpdate(previous.status, ownerData.status) : {}),
     } as Prisma.CampaignUpdateInput });
     return true;
   });

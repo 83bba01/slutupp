@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { prepareCampaignImage } from './campaign-image';
 import type { CampaignLinks } from './campaign-fields';
-import { adminCookie, isCampaignAdmin, lock, logChange, sessionAccess, sessionCookie, transaction } from './campaign-access';
+import { adminCookie, campaignStatusUpdate, canManageCampaign, isCampaignAdmin, lock, logChange, sessionAccess, sessionCookie, transaction, type CampaignState } from './campaign-access';
 import { db } from './db';
 import { sendMail } from './mail';
 
@@ -32,10 +32,9 @@ export async function adminLogout() {
   jar.delete(adminCookie);
 }
 
-export async function updateAdminCampaign(slug: string, settings: CampaignLinks & {
+export async function updateAdminCampaign(slug: string, settings: CampaignLinks & CampaignState & {
   title: string; organizerName: string; recipient: string; body: string;
   locationAddress: string | null;
-  visibility: 'public' | 'hidden'; status: 'published' | 'closed';
 }, categoryIds: number[]) {
   const access = await adminAccess();
   if (!access) return false;
@@ -49,9 +48,9 @@ export async function updateAdminCampaign(slug: string, settings: CampaignLinks 
       where: { id: found.id }, select: { title: true, organizerName: true, recipient: true, body: true,
         facebookPageUrl: true, facebookGroupUrl: true, whatsappGroupUrl: true, telegramGroupUrl: true,
         instagramUrl: true, signalGroupUrl: true, websiteUrl: true, locationAddress: true,
-        visibility: true, status: true, categories: { select: { category: { select: { id: true, name: true } } } } },
+        visibility: true, status: true, publishedAt: true, categories: { select: { category: { select: { id: true, name: true } } } } },
     });
-    if (campaign.status === 'archived' || campaign.status === 'draft') return false;
+    if (!canManageCampaign(campaign)) return false;
     const categories = await tx.category.findMany({ where: { id: { in: categoryIds } }, select: { id: true, name: true } });
     if (!categories.length || categories.length !== categoryIds.length) return false;
 
@@ -66,7 +65,7 @@ export async function updateAdminCampaign(slug: string, settings: CampaignLinks 
       await logChange(tx, found.id, access.email, 'categories', before, after);
     }
     await tx.campaign.update({ where: { id: found.id }, data: {
-      ...settings, ...(campaign.status === settings.status ? {} : { closedAt: settings.status === 'closed' ? new Date() : null }),
+      ...settings, ...campaignStatusUpdate(campaign.status, settings.status),
     } });
     return true;
   });
@@ -106,10 +105,12 @@ export async function setCampaignImage(slug: string, session: string, file: File
 export async function requestSignatures(slug: string, session: string, message: string, send = sendMail) {
   const request = await transaction(async tx => {
     const access = await sessionAccess(slug, session, tx, true);
-    if (!access || access.role === 'admin') return null;
+    if (!access) return null;
     const campaignId = access.campaign.id;
     const recent = await tx.signatureRequest.findFirst({ where: { campaignId, email: access.email }, orderBy: { requestedAt: 'desc' } });
-    if (recent && (Date.now() - +recent.requestedAt < 60000 || !recent.notifiedAt)) return recent;
+    if (recent && (Date.now() - +recent.requestedAt < 60000 || (recent.message === message && !recent.notifiedAt))) {
+      return recent;
+    }
     return tx.signatureRequest.create({ data: { campaignId, email: access.email, message } });
   });
   if (!request) return 'denied';
@@ -120,7 +121,7 @@ export async function requestSignatures(slug: string, session: string, message: 
     await send({
       from: process.env.MAIL_FROM ?? 'SlutUpp <noreply@tstv2.slutupp.se>', to: recipient,
       subject: 'SlutUpp signature request',
-      text: `A campaign manager requested signatures.\n\nCampaign: ${slug}\nRequested by: ${request.email}\n\n${new URL('/admin/signature-requests', process.env.APP_URL ?? 'https://tstv2.slutupp.se')}`,
+      text: `A campaign manager requested signatures.\n\nCampaign: ${slug}\nRequested by: ${request.email}\n\n${new URL('/admin/signature-requests#request-' + request.id, process.env.APP_URL ?? 'https://tstv2.slutupp.se')}`,
     });
     await db().signatureRequest.update({ where: { id: request.id }, data: { notifiedAt: new Date() } });
     return 'sent';

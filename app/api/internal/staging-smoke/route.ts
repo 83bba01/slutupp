@@ -91,6 +91,27 @@ export async function POST(request: Request) {
         (await sessionAccess(campaign.slug, editor.session))?.role !== 'editor') {
       throw new Error('Editor access missing');
     }
+    const editable = { title, organizerName, recipient, body, locationAddress };
+    if (!await editCampaign(campaign.slug, ownerSession, editable, categoryIds, { status: 'draft', visibility: 'hidden' }) ||
+        (await sessionAccess(campaign.slug, ownerSession))?.campaign.status !== 'draft' ||
+        (await sessionAccess(campaign.slug, editor.session))?.role !== 'editor' ||
+        await confirmCampaignPublication(publicationToken) !== null) {
+      throw new Error('Unpublishing must preserve management access and invalidate the old publication link');
+    }
+    const editorRequest = 'Editor requests a printout';
+    if (await requestSignatures(campaign.slug, editor.session, editorRequest, async mail => {
+      if (!mail.text.includes(editorEmail) || !mail.text.includes('/admin/signature-requests')) {
+        throw new Error('Signature request notification is missing the requester or admin link');
+      }
+    }) === 'denied' || !await db().signatureRequest.findFirst({ where: {
+      campaignId: campaign.id, email: editorEmail, message: editorRequest,
+    } })) {
+      throw new Error('An editor could not request signatures for a draft');
+    }
+    if (!await editCampaign(campaign.slug, ownerSession, editable, categoryIds, { status: 'published', visibility: 'hidden' }) ||
+        (await sessionAccess(campaign.slug, ownerSession))?.campaign.status !== 'published') {
+      throw new Error('The campaign owner could not republish the draft');
+    }
     await removeEditor(campaign.slug, ownerSession, editorEmail);
     if (await sessionAccess(campaign.slug, editor.session)) throw new Error('Editor session was not revoked');
 

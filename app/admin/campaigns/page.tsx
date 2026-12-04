@@ -1,3 +1,4 @@
+import { canManageCampaign } from '../../../lib/campaign-access';
 import { campaignShortCode } from '../../../lib/campaign-search';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -26,7 +27,7 @@ export default async function Campaigns({ searchParams }: {
         ...(category ? { categories: { some: { categoryId: category } } } : {}),
         ...(q ? { OR: [...(shortCode ? [{ shortCode }] : []), { title: { contains: q } }, { organizerName: { contains: q } }, { slug: { contains: q } }] } : {}),
       },
-      select: { slug: true, shortCode: true, title: true, organizerName: true, status: true, visibility: true },
+      select: { slug: true, shortCode: true, title: true, organizerName: true, status: true, publishedAt: true, visibility: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 25, take: 26,
     }),
     db().category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
@@ -52,7 +53,7 @@ export default async function Campaigns({ searchParams }: {
     {campaigns.slice(0, 25).map(campaign => <article key={campaign.slug}>
       <h2>{campaign.title}</h2>
       <p>{campaign.organizerName} · {campaign.shortCode} · {campaign.status} · {campaign.visibility === 'public' ? 'Public' : 'Only with link'}</p>
-      {campaign.status !== 'draft' && <Link href={'/admin/campaigns/' + campaign.slug}>Edit settings</Link>}
+      {canManageCampaign(campaign) && <Link href={'/admin/campaigns/' + campaign.slug}>Edit settings</Link>}
     </article>)}
     {page > 1 && <p><Link href={pageLink(page - 1)}>Previous page</Link></p>}
     {campaigns.length > 25 && <p><Link href={pageLink(page + 1)}>Next page</Link></p>}

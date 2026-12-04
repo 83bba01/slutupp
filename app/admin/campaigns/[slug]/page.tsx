@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { campaignLinkFields, campaignLinkLabels, readCampaignLinks } from '../../../../lib/campaign-fields';
-import { removeEditor, requestOwnerAction, saveAdminSwish, validEmail } from '../../../../lib/campaign-access';
+import { canManageCampaign, removeEditor, requestOwnerAction, saveAdminSwish, validEmail } from '../../../../lib/campaign-access';
 import { normalizeSwishNumber } from '../../../../lib/swish';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -18,7 +18,7 @@ export default async function CampaignSettings({ params, searchParams }: {
   const path = '/admin/campaigns/' + encodeURIComponent(slug);
   const [campaign, categories] = await Promise.all([
     db().campaign.findUnique({
-      where: { slug }, select: { title: true, body: true, organizerName: true, recipient: true, status: true,
+      where: { slug }, select: { title: true, body: true, organizerName: true, recipient: true, status: true, publishedAt: true,
         facebookPageUrl: true, facebookGroupUrl: true, whatsappGroupUrl: true, telegramGroupUrl: true,
         instagramUrl: true, signalGroupUrl: true, websiteUrl: true, locationAddress: true,
         swishPhoneNumber: true, image: { select: { campaignId: true } }, owner: { select: { email: true } },
@@ -27,7 +27,7 @@ export default async function CampaignSettings({ params, searchParams }: {
     }),
     db().category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
   ]);
-  if (!campaign || campaign.status === 'draft' || campaign.status === 'archived') notFound();
+  if (!campaign || !canManageCampaign(campaign)) notFound();
 
   async function save(form: FormData) {
     'use server';
@@ -44,7 +44,7 @@ export default async function CampaignSettings({ params, searchParams }: {
     const categories = [...new Set(form.getAll('categories').map(Number))];
     if (!title || title.length > 191 || !organizerName || organizerName.length > 191 ||
         !recipient || recipient.length > 191 || !body || body.length > 10000 || !links || locationAddress.length > 512 ||
-        (status !== 'published' && status !== 'closed') || (visibility !== 'public' && visibility !== 'hidden') ||
+        (status !== 'published' && status !== 'closed' && status !== 'draft') || (visibility !== 'public' && visibility !== 'hidden') ||
         !categories.length || !categories.every(id => Number.isSafeInteger(id) && id > 0)) redirect(path + '?status=invalid');
     const saved = await updateAdminCampaign(slug, { title, organizerName, recipient, body, status, visibility, locationAddress: locationAddress || null, ...links }, categories);
     redirect(path + (saved ? '?status=saved' : '?status=invalid'));
@@ -93,7 +93,7 @@ export default async function CampaignSettings({ params, searchParams }: {
       <label>Recipient<input name="recipient" defaultValue={campaign.recipient} required maxLength={191} /></label>
       <label>Campaign text<textarea name="body" defaultValue={campaign.body} required maxLength={10000} rows={8} /></label>
       <label>Location address<input name="locationAddress" maxLength={512} defaultValue={campaign.locationAddress ?? ''} /></label>
-      <label>Status<select name="status" defaultValue={campaign.status}><option value="published">Published</option><option value="closed">Closed</option></select></label>
+      <label>Status<select name="status" defaultValue={campaign.status}><option value="draft">Draft</option><option value="published">Published</option><option value="closed">Closed</option></select></label>
       <label>Visibility<select name="visibility" defaultValue={campaign.visibility}><option value="public">Public</option><option value="hidden">Only with link</option></select></label>
       <fieldset><legend>Categories</legend>{categories.map(category => <label key={category.id}>
         <input type="checkbox" name="categories" value={category.id} defaultChecked={campaign.categories.some(link => link.categoryId === category.id)} /> {category.name}

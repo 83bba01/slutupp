@@ -18,7 +18,7 @@ export default async function SignatureRequests({ searchParams }: { searchParams
     {!requests.length && <p>No signature requests yet.</p>}
     {requests.slice(0, 25).map(request => {
       const pdf = '/admin/signature-requests/' + request.id + '/pdf';
-      return <article key={request.id}>
+      return <article key={request.id} id={'request-' + request.id}>
         <h2>{request.campaign.title}</h2>
         <p>Requested by: {request.email} · Owner: {request.campaign.owner.email}</p>
         <p>Requested: {request.requestedAt.toLocaleString('en-GB', { timeZone: 'Europe/Stockholm' })}</p>

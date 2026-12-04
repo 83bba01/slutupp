@@ -48,3 +48,16 @@ button:disabled { opacity: .6; cursor: not-allowed; }
 .campaign-category-filter a { padding: .3rem .65rem; border: 1px solid #cdd9d0; border-radius: 999px; text-decoration: none; }
 .campaign-category-filter a[aria-current="page"] { color: white; background: #14583e; border-color: #14583e; }
 .campaign-map { display: block; width: 100%; height: auto; margin-bottom: .5rem; border-radius: .5rem; }
+
+.site-header { display: none; }
+@media screen and (min-width: 52rem) {
+  .site-header { display: block; background: white; border-bottom: 1px solid #dfe7df; }
+  .site-nav {
+    display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;
+    max-width: 68rem; margin: 0 auto; padding: 1rem 1.25rem;
+  }
+  .site-nav a { text-decoration: none; }
+  .site-nav a:hover { text-decoration: underline; }
+  .site-brand { margin-right: auto; font-size: 1.25rem; font-weight: 750; }
+  .home-links { display: none; }
+}

@@ -1,4 +1,5 @@
 import "./globals.css";
+import { DesktopNavigation } from '../components/site-navigation';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="sv"><body>{children}</body></html>;
+  return <html lang="sv"><body><DesktopNavigation />{children}</body></html>;
 }

@@ -63,8 +63,9 @@ export default async function ManagePage({ params, searchParams }: {
       !data.recipient || data.recipient.length > 191 || !data.body || data.body.length > 10000 ||
       (data.locationAddress?.length ?? 0) > 512 ||
       !categoryIds.length || !categoryIds.every(id => Number.isSafeInteger(id) && id > 0)) redirect(path + '?status=invalid');
+    const campaignStatus = form.get('status');
     const saved = await editCampaign(slug, await readSession(slug), data, categoryIds, {
-      status: form.get('status') === 'closed' ? 'closed' : 'published',
+      status: campaignStatus === 'closed' || campaignStatus === 'draft' ? campaignStatus : 'published',
       visibility: form.get('visibility') === 'public' ? 'public' : 'hidden',
     });
     redirect(path + (saved ? '?status=saved' : '?status=invalid'));
@@ -207,7 +208,8 @@ export default async function ManagePage({ params, searchParams }: {
             defaultChecked={campaign.categories.some(link => link.categoryId === category.id)} /> {category.name}
         </label>)}</fieldset>
         {canManageAccess && <>
-          <label>Status<select name="status" defaultValue={campaign.status}><option value="published">Öppen</option><option value="closed">Stängd</option></select></label>
+          <label>Status<select name="status" defaultValue={campaign.status}><option value="draft">Utkast</option><option value="published">Publicerad</option><option value="closed">Stängd</option></select></label>
+          <small>Ett utkast visas bara för dem som kan hantera kampanjen.</small>
           <label>Synlighet<select name="visibility" defaultValue={campaign.visibility}><option value="public">Publik</option><option value="hidden">Endast med länk</option></select></label>
         </>}
         <button>Spara ändringar</button>
@@ -223,16 +225,16 @@ export default async function ManagePage({ params, searchParams }: {
         {campaign.image && <button name="intent" value="remove">Ta bort bild</button>}
       </form>
     </section>
-    {access.role !== 'admin' && <section>
-      <h2>Underskrifter</h2>
+    <section id="begar-utskrift">
+      <h2>Begär utskrift av underskrifter</h2>
       <p>Begär en PDF med kampanjens bekräftade underskrifter inför överlämningen. SlutUpp kontaktar dig via mejl.</p>
       <form action={requestExport}>
         <label>Skriv kort om när, hur och till vem överlämningen ska ske.
           <textarea name="message" rows={4} maxLength={2000} required />
         </label>
-        <button>Begär underskrifter</button>
+        <button>Begär utskrift</button>
       </form>
-    </section>}
+    </section>
     <section>
       <h2>Avancerade inställningar</h2>
       {canManageAccess && <>
