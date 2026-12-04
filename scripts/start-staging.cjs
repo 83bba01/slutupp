@@ -29,12 +29,11 @@ if (!existsSync(marker)) {
 process.env.SLUTUPP_STAGING = '1';
 process.env.STAGING_SMOKE_KEY_PATH = join(__dirname, '.smoke-key');
 function startPdfWorker() {
-  const worker = fork(join(__dirname, 'signature-pdf-worker.cjs'), {
-    env: { ...process.env, NODE_PATH: join(runtime, 'node_modules') },
+  const worker = fork(join(runtime, 'signature-pdf-worker.cjs'), {
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
   worker.stderr.on('data', chunk => {
-    const safe = String(chunk).match(/MODULE_NOT_FOUND|ERR_[A-Z_]+|EACCES|EPERM|ENOENT|PDF worker (?:cycle|render) failed [A-Za-z]+/g);
+    const safe = String(chunk).match(/MODULE_NOT_FOUND|ERR_[A-Z_]+|EACCES|EPERM|ENOENT|PDF worker (?:cycle|render) failed [A-Za-z]+(?: P[0-9]{4})?/g);
     if (safe?.length) appendFileSync(join(__dirname, '.pdf-worker-status'), safe.join(' ') + '\n', { mode: 0o600 });
   });
   worker.on('error', () => console.error('Could not start the signature PDF worker.'));

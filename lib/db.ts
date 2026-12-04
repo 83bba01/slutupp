@@ -3,8 +3,12 @@ import { PrismaClient } from '../generated/prisma/client';
 
 let client: PrismaClient | undefined;
 
-export function db() {
+export function createDbClient() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is missing');
-  return client ??= new PrismaClient({ adapter: new PrismaMariaDb(url) });
+  return new PrismaClient({ adapter: new PrismaMariaDb(url) });
+}
+
+export function db() {
+  return client ??= createDbClient();
 }

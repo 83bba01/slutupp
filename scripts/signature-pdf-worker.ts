@@ -3,8 +3,7 @@ import { readdir, rm, stat } from 'node:fs/promises';
 import { setPriority } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import mariadb from 'mariadb';
-import { db } from '../lib/db';
+import { createDbClient, db } from '../lib/db';
 import { pdfDirectory, pdfRetentionMs, writeSignaturePdf } from '../lib/signature-pdf-files';
 import { notifySignaturePdfReady } from '../lib/signature-pdf-notification';
 import { signaturePdfCampaign, signatureRequestPdf } from '../lib/signature-request-pdf';
@@ -12,6 +11,7 @@ import { signaturePdfCampaign, signatureRequestPdf } from '../lib/signature-requ
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required for the PDF worker');
 const lockName = 'slutupp-pdf-' + createHash('sha256').update(new URL(databaseUrl).pathname).digest('hex').slice(0, 32);
+const lockClient = createDbClient();
 let nextCleanup = 0;
 process.on('disconnect', () => process.exit(0));
 try { setPriority(10); } catch { /* Hosting may disallow priority changes. */ }
@@ -57,10 +57,10 @@ async function generateNext() {
 async function run() {
   for (;;) {
     try {
-      const connection = await mariadb.createConnection(databaseUrl!);
-      try {
-        const [result] = await connection.query('SELECT GET_LOCK(?, 0) AS acquired', [lockName]);
-        if (Number(result.acquired) === 1) {
+      await lockClient.$transaction(async lockConnection => {
+        const [result] = await lockConnection.$queryRaw<{ acquired: bigint | number | null }[]>`SELECT GET_LOCK(${lockName}, 0) AS acquired`;
+        if (Number(result?.acquired) !== 1) return;
+        try {
           if (Date.now() >= nextCleanup) {
             await cleanup();
             nextCleanup = Date.now() + 3600000;
@@ -73,12 +73,13 @@ async function run() {
             orderBy: { pdfReadyAt: 'asc' }, select: { id: true },
           });
           if (job) await notifySignaturePdfReady(job.id);
+        } finally {
+          await lockConnection.$queryRaw`SELECT RELEASE_LOCK(${lockName})`;
         }
-      } finally {
-        await connection.end();
-      }
+      }, { timeout: 240000 });
     } catch (error) {
-      console.error('PDF worker cycle failed', error instanceof Error ? error.name : 'unknown error');
+      console.error('PDF worker cycle failed', error instanceof Error ? error.name : 'unknown',
+        error instanceof Error && 'code' in error ? String(error.code) : '');
     }
     await delay(5000);
   }
