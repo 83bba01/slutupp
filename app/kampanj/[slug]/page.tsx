@@ -3,6 +3,7 @@ import { CampaignTimeline } from '../../../components/campaign-timeline';
 import { CampaignMap } from '../../../components/campaign-map';
 import { contactCampaign } from '../../../lib/campaign-contact';
 import QRCode from 'qrcode';
+import { CampaignContactDialog } from '../../../components/campaign-contact-dialog';
 import { CampaignPageShell } from '../../../components/campaign-page-shell';
 import { RecentSignatures } from '../../../components/recent-signatures';
 import { ShareIcon } from '../../../components/share-icon';
@@ -184,25 +185,19 @@ export default async function CampaignPage({ params, searchParams }: {
           <div className="campaign-owner-info">
             <div className="campaign-owner-heading">
               <span>Kampanj av</span>
-              <details className="campaign-contact" id="kontakta-kampanjagaren" open={!!kontakt}>
-                <summary aria-label="Kontakt med kampanjägaren">
-                  <ShareIcon name="email" /> Kontakt
-                </summary>
-                <div className="campaign-contact-panel">
-                  <h2>Kontakta kampanjägaren</h2>
-                  {kontakt && <p role="status">{kontakt === 'sent' ? 'Ditt meddelande har skickats.'
-                    : kontakt === 'saved' ? 'Ditt meddelande har sparats, men mejlet kunde inte levereras.'
-                    : kontakt === 'limited' ? 'För många meddelanden har skickats. Försök igen om en stund.'
-                    : kontakt === 'invalid' ? 'Fyll i namn, e-postadress och meddelande.' : 'Meddelandet kunde inte skickas just nu.'}</p>}
-                  <form action={contact}>
-                    <label>Namn<input name="name" autoComplete="name" maxLength={100} required /></label>
-                    <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-                    <label>Meddelande<textarea name="message" rows={4} maxLength={2000} required /></label>
-                    <small>Kampanjägaren får din e-postadress och kan svara dig.</small>
-                    <button>Skicka meddelande</button>
-                  </form>
-                </div>
-              </details>
+              <CampaignContactDialog openOnLoad={Boolean(kontakt)}>
+                {kontakt && <p role="status">{kontakt === 'sent' ? 'Ditt meddelande har skickats.'
+                  : kontakt === 'saved' ? 'Ditt meddelande har sparats, men mejlet kunde inte levereras.'
+                  : kontakt === 'limited' ? 'För många meddelanden har skickats. Försök igen om en stund.'
+                  : kontakt === 'invalid' ? 'Fyll i namn, e-postadress och meddelande.' : 'Meddelandet kunde inte skickas just nu.'}</p>}
+                <form action={contact}>
+                  <label>Namn<input name="name" autoComplete="name" maxLength={100} required /></label>
+                  <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+                  <label>Meddelande<textarea name="message" rows={4} maxLength={2000} required /></label>
+                  <small>Kampanjägaren får din e-postadress och kan svara dig.</small>
+                  <button>Skicka meddelande</button>
+                </form>
+              </CampaignContactDialog>
             </div>
             <strong className="campaign-owner-name">{campaign.organizerName}</strong>
           </div>

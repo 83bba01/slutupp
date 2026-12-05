@@ -148,8 +148,8 @@ details[open] > summary { margin-bottom: .65rem; }
 }
 .campaign-report > p { position: relative; max-width: 12ch; font-size: .85rem; }
 .recent-signatures, .recent-comments, .campaign-timeline { margin: 0; padding: 0; list-style: none; }
-.recent-signatures time, .recent-signatures-page time, .campaign-timeline time { color: var(--muted); font-size: .87rem; }
-.recent-signatures strong, .recent-signatures-page strong { overflow-wrap: anywhere; }
+.recent-signatures time, .campaign-timeline time { color: var(--muted); font-size: .87rem; }
+.recent-signatures strong { overflow-wrap: anywhere; }
 .recent-comments > li { min-width: 0; }
 .campaign-timeline { --icon-size: 2.45rem; }
 .campaign-timeline li { position: relative; display: grid; grid-template-columns: var(--icon-size) minmax(0, 1fr); gap: .8rem; align-items: start; }
@@ -200,17 +200,27 @@ details[open] > summary { margin-bottom: .65rem; }
 .campaign-owner-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .7rem; }
 .campaign-owner-heading > span { font-size: .88rem; font-weight: 700; }
 .campaign-owner-name { display: block; font-size: 1.17rem; line-height: 1.25; overflow-wrap: anywhere; }
-.campaign-contact > summary {
+.campaign-owner-heading .campaign-contact-trigger {
   display: flex; align-items: center; gap: .35rem; min-height: 1.75rem;
-  margin: 0; color: var(--accent); list-style: none; font-size: 1rem; font-weight: 500;
+  padding: 0; color: var(--accent); background: transparent; font-size: 1rem; font-weight: 500;
 }
-.campaign-contact > summary::-webkit-details-marker { display: none; }
-.campaign-contact > summary:hover, .campaign-contact[open] > summary { text-decoration: underline; }
+.campaign-contact-trigger:hover { text-decoration: underline; }
 .campaign-contact-panel {
-  position: absolute; z-index: 3; inset-block-start: calc(100% + .4rem); inset-inline-start: 0;
-  box-sizing: border-box; width: min(100%, 28rem); overflow-wrap: anywhere;
-  background: var(--surface); border: 1px solid var(--line); padding: 1rem;
-  border-radius: var(--radius); box-shadow: var(--shadow);
+  box-sizing: border-box; width: min(calc(100% - 2rem), 30rem); max-width: none; max-height: 90dvh;
+  overflow: auto; overflow-wrap: anywhere; padding: 0; border: 0;
+  color: var(--ink); background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.campaign-contact-panel::backdrop { background: rgb(0 0 0 / .48); }
+body:has(.campaign-contact-panel[open]) { overflow: hidden; }
+.campaign-contact-content { position: relative; padding: clamp(1.15rem, 4vw, 2rem); }
+.campaign-contact-content h2 { padding-inline-end: 2rem; }
+.campaign-contact-close {
+  position: absolute; inset: .5rem .5rem auto auto; width: 2.75rem; height: 2.75rem;
+  display: grid; place-items: center; padding: 0; color: var(--ink); background: transparent;
+}
+.campaign-contact-close:hover { background: var(--hero-end); }
+@media screen and (max-width: 51.999rem) {
+  .campaign-contact-panel { width: 100%; }
 }
 .campaign-donation-desktop, .campaign-sign-bar { display: none; }
 @media screen {
@@ -368,46 +378,38 @@ details[open] > summary { margin-bottom: .65rem; }
 }
 .campaign-avatar-placeholder svg { width: 22px; height: 22px; }
 .sign-campaign-button, .campaign-sign-bar .site-cta { display: inline-flex; gap: .5rem; align-items: center; }
-.campaign-goal-heading { margin-block-end: .65rem; font-size: 1rem; }
+.campaign-goal-heading { margin-block-end: .65rem; font-size: 1rem; text-align: center; }
 .campaign-goal-heading strong { font-size: clamp(1.7rem, 3vw, 2.45rem); }
 .campaign-goal-heading b { font-size: clamp(1.25rem, 2vw, 1.65rem); }
 .sidebar-signatures { margin: .8rem 0 0; padding: 0; background: transparent; }
 .sidebar-signatures h3 { margin: 0 0 .4rem; font-size: 1rem; }
-.recent-signatures, .recent-signatures-page {
-  display: flex; min-width: 0; gap: .55rem; margin: 0; padding: 0; list-style: none;
-}
 .recent-signatures {
+  display: flex; min-width: 0; gap: .55rem;
   overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline proximity;
-  padding: .2rem .15rem .4rem; scrollbar-width: thin;
+  margin: 0; padding: .2rem .15rem .4rem; list-style: none; scrollbar-width: thin;
 }
-.recent-signatures li, .recent-signatures-page li {
+.recent-signatures li {
+  flex: 0 0 7.5rem; scroll-snap-align: start;
   display: grid; align-content: start; gap: .1rem; min-width: 0;
   border: 1px solid var(--line); border-radius: max(.3rem, calc(var(--radius) / 2)); padding: .45rem .6rem;
-}
-.recent-signatures li { flex: 0 0 7.5rem; scroll-snap-align: start; }
-.recent-signatures-page li { flex: 1; }
-.recent-signatures-mobile { display: none; }
-@media screen and (max-width: 51.999rem) {
-  .recent-signatures-header .signature-pagination, .recent-signatures-page { display: none; }
-  .recent-signatures-mobile { display: flex; }
 }
 .recent-signatures-header, .comment-pagination {
   display: flex; justify-content: space-between; align-items: center; gap: .45rem;
 }
-.recent-signatures-header { margin-block-end: .65rem; }
+.recent-signatures-header { margin-block-end: .35rem; }
 .recent-signatures-header :is(h2, h3) { margin: 0; }
-.signature-pagination { display: flex; gap: .35rem; }
-.signature-page-button {
-  display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0;
-  border: 1px solid var(--line); color: var(--accent); background: var(--surface);
+.signature-pagination { display: none; }
+@media screen and (min-width: 52rem) {
+  .recent-signatures { overflow: hidden; scrollbar-width: none; }
+  .sidebar-signatures .recent-signatures li { flex-basis: clamp(5.5rem, 38%, 7.5rem); box-sizing: border-box; }
+  .signature-pagination { display: flex; gap: .15rem; }
+  .signature-page-button {
+    display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
+    border: 0; color: var(--accent); background: transparent;
+  }
+  .signature-page-button svg { width: 21px; height: 21px; stroke-width: 2.7; }
+  .signature-page-button:hover:not(:disabled) { background: var(--hero-end); }
 }
-.signature-page-button:hover:not(:disabled) { background: var(--hero-end); }
-.sidebar-signature-controls {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .3rem;
-}
-.sidebar-signature-controls .signature-page-button { width: 1.8rem; }
-.sidebar-signature-controls .recent-signatures-page { gap: .3rem; }
-.sidebar-signature-controls .recent-signatures-page li { padding-inline: .35rem; }
 .comment-pagination { justify-content: center; gap: 1.25rem; margin-block-start: .9rem; }
 .comment-pagination :is(a, span) { display: inline-flex; align-items: center; gap: .3rem; text-decoration: none; }
 .comment-pagination span { color: var(--muted); opacity: .7; }
