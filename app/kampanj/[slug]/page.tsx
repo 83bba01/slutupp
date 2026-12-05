@@ -225,14 +225,6 @@ export default async function CampaignPage({ params, searchParams }: {
         <ul>{campaign.history.map((change, index) => <li key={index}>{change.before} → {change.after}</li>)}</ul>
       </details>}
     </article>
-    {updates.length > 0 && <section id="uppdateringar">
-      <h2>Kampanjuppdateringar</h2>
-      {updates.map(update => <article className="campaign-update" id={'uppdatering-' + update.id} key={update.id}>
-        <time dateTime={update.createdAt.toISOString()}>{update.createdAt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })}</time>
-        <h3>{update.title}</h3>
-        <RichTextBody body={update.body} bodyIsHtml={update.bodyIsHtml} />
-      </article>)}
-    </section>}
     {campaign.locationAddress?.trim() && <CampaignMap address={campaign.locationAddress}
       imagePath={process.env.GOOGLE_MAPS_API ? campaignPath + '/karta' : undefined} />}
     {renderRecentSignatures('recent-signatures-title')}
@@ -251,7 +243,7 @@ export default async function CampaignPage({ params, searchParams }: {
       {commentPage > 1 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage - 1) + '#kommentarer'}>Nyare kommentarer</Link></p>}
       {comments.length > 12 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage + 1) + '#kommentarer'}>Äldre kommentarer</Link></p>}
     </section>}
-    <CampaignTimeline milestones={campaign.milestones} now={now} />
+    <CampaignTimeline milestones={campaign.milestones} updates={updates} now={now} />
     </div>
     {campaign.status === 'published' && <nav className="mobile-sign-bar" aria-label="Skriv under kampanjen">
       <div className="mobile-sign-count">
@@ -297,6 +289,10 @@ export default async function CampaignPage({ params, searchParams }: {
       </form>
     </section>}
     </aside>
+    </div>
+    <div className="campaign-report-footer">
+      <CommentReport campaign id={'kampanj-botten-' + campaign.id} siteKey={siteKey} action={campaignReportAction}
+        report={reportCampaign} buttonText="Rapportera ett problem med kampanjen" />
     </div>
   </main>;
 }

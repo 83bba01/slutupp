@@ -6,9 +6,10 @@ import { useState } from 'react';
 type Captcha = { ready: (callback: () => void) => void; execute: (key: string, options: { action: string }) => Promise<string> };
 type ReportResult = 'sent' | 'invalid' | 'captcha' | 'unavailable';
 
-export function CommentReport({ id, siteKey, action, report, campaign = false }: {
-  campaign?: boolean; id: string; siteKey: string; action: string; report: (id: string, reason: string, token: string) => Promise<ReportResult>;
+export function CommentReport({ id, siteKey, action, report, campaign = false, buttonText }: {
+  campaign?: boolean; buttonText?: string; id: string; siteKey: string; action: string; report: (id: string, reason: string, token: string) => Promise<ReportResult>;
 }) {
+  const label = buttonText ?? (campaign ? 'Rapportera kampanj' : 'Rapportera kommentar');
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,17 +34,17 @@ export function CommentReport({ id, siteKey, action, report, campaign = false }:
     }
   }
 
-  return <div className={campaign ? "campaign-report" : undefined}>
+  return <div className={campaign ? buttonText ? 'campaign-report campaign-report-bottom' : 'campaign-report' : undefined}>
     {result === 'sent' ? <p role="status">Tack. Din rapport har skickats till granskning.</p>
       : <button type="button" className={campaign ? 'campaign-report-button' : 'comment-report-button'}
-        aria-label={open ? 'Stäng rapportformuläret' : campaign ? 'Rapportera kampanj' : 'Rapportera kommentar'}
-        title={campaign ? 'Rapportera kampanj' : 'Rapportera kommentar'} aria-expanded={open} aria-controls={'report-' + id}
+        aria-label={open ? 'Stäng rapportformuläret' : label}
+        title={label} aria-expanded={open} aria-controls={'report-' + id}
         onClick={() => setOpen(!open)}>
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor"
           strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 21V4m0 1c5-4 9 2 14-1v10c-5 3-9-3-14 1" />
         </svg>
-        {!campaign && (open ? 'Stäng rapportformuläret' : 'Rapportera kommentar')}
+        {buttonText && (open ? 'Stäng rapportformuläret' : buttonText)}
       </button>}
     {open && <div id={'report-' + id}>
       {siteKey ? <>

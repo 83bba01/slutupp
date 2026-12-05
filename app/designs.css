@@ -114,10 +114,7 @@ button.comment-report-button { color: var(--accent); background: transparent; }
 summary { cursor: pointer; font-weight: 650; }
 details[open] > summary { margin-bottom: .65rem; }
 #uppdateringar details { margin-top: .75rem; }
-.campaign-update { padding: .8rem 0 .4rem 1.15rem; margin: 0 0 .8rem; border-left: 2px solid var(--line); border-radius: 0; }
-.campaign-update:target { border-color: var(--accent); }
-.campaign-update h3 { margin: .25rem 0; }
-.campaign-update time, .campaign-byline { color: var(--muted); font-size: .94rem; }
+.campaign-byline { color: var(--muted); font-size: .94rem; }
 .campaign-list-page { max-width: 76rem; }
 .campaign-results { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .campaign-results > article { border: 1px solid var(--line); box-shadow: var(--shadow); margin: 0; }
@@ -139,7 +136,6 @@ details[open] > summary { margin-bottom: .65rem; }
 [data-design="solvarm"] .campaign-intro figcaption { text-align: left; }
 [data-design="iris"] .campaign-intro .campaign-goal { background: var(--hero-end); }
 [data-design="lerjord"] .campaign-figure .campaign-cover { aspect-ratio: 1.85 / 1; }
-[data-design="lerjord"] .campaign-update { border-left-width: 5px; }
 [data-design="klarhet"] .campaign-goal { border-inline: 0; }
 @media (min-width: 52rem) {
   [data-design="lerjord"] .campaign-intro .campaign-figure { float: right; width: 43%; margin: 0 0 1.35rem 1.4rem; }
@@ -286,3 +282,15 @@ details[open] > summary { margin-bottom: .65rem; }
     border: 1px solid var(--line); border-radius: max(.3rem, calc(var(--radius) / 2)); scroll-snap-align: start;
   }
 }
+
+.campaign-timeline-update { scroll-margin-block: 1rem; }
+.campaign-timeline-update h3 { margin: 0 0 .2rem; }
+.campaign-timeline-update:target > div {
+  padding: .6rem .8rem; border-radius: .45rem; background: var(--hero-end);
+}
+.campaign-report-footer { margin-block-start: 1rem; }
+.campaign-report-bottom .campaign-report-button {
+  display: inline-flex; align-items: center; gap: .45rem; line-height: 1.4;
+}
+.campaign-report-bottom [id^="report-"] { position: static; max-width: 32rem; margin-block-start: .45rem; }
+.campaign-report-bottom > p { max-width: none; }
