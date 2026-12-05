@@ -77,7 +77,7 @@ jobs:
             fi
             if [[ "$active" =~ ^[0-9]+-[0-9]+$ && -f "releases/$active/server.js" ]]; then
               extra=0
-              while IFS= read -r candidate; do
+              find releases -mindepth 1 -maxdepth 1 -type d | sort -Vr | while IFS= read -r candidate; do
                 name=${candidate#releases/}
                 [[ "$name" =~ ^[0-9]+-[0-9]+$ && "$name" != "$active" && "$name" != "$rollback" ]] || continue
                 if [[ "$extra" == 0 && -f "$candidate/server.js" && -d "$candidate/.next" ]]; then
@@ -86,7 +86,7 @@ jobs:
                 fi
                 # These directories contain generated deployment artifacts only.
                 rm -rf -- "$candidate/.next" "$candidate/node_modules" "$candidate/migration-runtime"
-              done < <(find releases -mindepth 1 -maxdepth 1 -type d | sort -Vr)
+              done
             fi
           fi
           REMOTE_CLEANUP
