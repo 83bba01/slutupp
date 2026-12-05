@@ -94,6 +94,9 @@ jobs:
           done
           ssh "${ssh_options[@]}" "$target" 'cd "$HOME/apps/slutupp/tstv2.slutupp.se" && mv tmp/app.js.previous app.js && touch tmp/restart.txt'
           ssh "${ssh_options[@]}" "$target" "rm -f apps/slutupp/tstv2.slutupp.se/releases/$release/.smoke-key"
+          if [[ ${result:-} == '{"smokeFailure":'* ]]; then
+            printf '%s\n' "$result"
+          fi
           case "${result:-}" in
             '{"pdf":"render-failed"}'|'{"pdf":"worker-timeout"}') printf '%s\n' "$result" ;;
           esac

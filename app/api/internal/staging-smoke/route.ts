@@ -17,6 +17,54 @@ import { campaignPublicationEmail, confirmationEmail } from '../../../../lib/mai
 import { confirmSignature, requestSignature } from '../../../../lib/signatures';
 
 export async function POST(request: Request) {
+  try {
+    return await runSmoke(request);
+  } catch (error) {
+    const assertions = new Set([
+      'Invalid publication email',
+      'Management email missing',
+      'Campaign publication must create an owner session',
+      'Campaign creation must preserve the initial status and links',
+      'Campaign owner could not reopen the campaign',
+      'Campaign editing must save rich text and its format',
+      'Reused publication link must not create another session',
+      'Owner link must be single-use',
+      'Editor access missing',
+      'Unpublishing must preserve management access and invalidate the old publication link',
+      'Signature request notification is missing the requester or admin link',
+      'An editor could not request signatures for a draft',
+      'The campaign owner could not republish the draft',
+      'Editor session was not revoked',
+      'Unconfirmed Swish change was exposed',
+      'Confirmed Swish change was not stored',
+      'Invalid confirmation email',
+      'Missing confirmation link',
+      'Pending signature was counted',
+      'Signature verification failed',
+      'Campaign image was not stored',
+      'Signature request limit must be shared by all managers of the campaign',
+      'Campaign update limit or initial mail queue failed',
+      'Editing must preserve the original mail queue',
+      'Campaign update formatting must preserve supported markup and discard unsupported tags',
+      'A released signature PDF must require access',
+      'Signature PDF generation or download headers failed',
+      'The mailing worker must provide a working unsubscribe token',
+      'Campaign reporting or duplicate protection failed',
+      'Public comment report or duplicate protection failed',
+      'A hidden comment accepted a report',
+      'Wrong campaign contact recipient',
+      'Campaign contact flow failed',
+      'Archived campaign still grants access',
+    ]);
+    const result = error instanceof Error && assertions.has(error.message)
+      ? error.message
+      : error && typeof error === 'object' && 'code' in error && /^P[0-9]{4}$/.test(String(error.code))
+        ? String(error.code) : 'Unexpected smoke test failure';
+    return Response.json({ smokeFailure: result }, { status: 500 });
+  }
+}
+
+async function runSmoke(request: Request) {
   const keyPath = process.env.STAGING_SMOKE_KEY_PATH;
   const key = keyPath ? await readFile(keyPath, 'utf8').catch(() => undefined) : undefined;
   if (process.env.SLUTUPP_STAGING !== '1' || !matchesKey(request.headers.get('authorization') ?? '', key?.trim())) {
