@@ -162,10 +162,7 @@ export default async function CampaignPage({ params, searchParams }: {
     <div className="campaign-overview">
     <div className="campaign-content">
     <article className="campaign-intro">
-      <div className="campaign-title-row">
-        <h1>{campaign.title}</h1>
-        <CommentReport campaign id={'kampanj-' + campaign.id} siteKey={siteKey} action={campaignReportAction} report={reportCampaign} />
-      </div>
+      <h1>{campaign.title}</h1>
       {campaign.categories.length > 0 && <ul className="campaign-category-links" aria-label="Kategorier">
         {campaign.categories.map(({ category }) => <li key={category.slug}>
           <Link href={'/kampanjer/' + encodeURIComponent(category.slug)}>{category.name}</Link>

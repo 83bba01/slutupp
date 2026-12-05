@@ -144,8 +144,6 @@ details[open] > summary { margin-bottom: .65rem; }
 [data-design="klarhet"] .campaign-goal { border-inline: 0; }
 .campaign-overview > *, .campaign-signing-column > * { min-width: 0; }
 .campaign-signing-column > section, #skriv-under { border: 1px solid var(--line); box-shadow: var(--shadow); }
-.campaign-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-.campaign-title-row h1 { overflow-wrap: anywhere; }
 .campaign-report { position: relative; flex: none; }
 .campaign-report-button { background: transparent; color: var(--muted); padding: .6rem; line-height: 0; }
 .campaign-report-button:hover { color: var(--accent); background: var(--surface); }
@@ -341,7 +339,7 @@ details[open] > summary { margin-bottom: .65rem; }
   .campaign-signing-column > section + section { margin-block-start: var(--campaign-card-gap); }
   .campaign-overview + .campaign-report-footer { margin-block-start: var(--campaign-card-gap); }
 }
-.campaign-title-row h1 { margin-block-end: .35rem; }
+.campaign-intro h1 { margin-block-end: .35rem; overflow-wrap: anywhere; }
 .campaign-figure { margin-block-start: .85rem; }
 .campaign-avatar-placeholder {
   display: grid; place-items: center; width: 48px; height: 48px;
