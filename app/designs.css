@@ -260,3 +260,19 @@ details[open] > summary { margin-bottom: .65rem; }
 @media screen and (min-width: 52rem), print {
   .campaign-sharing :is(.share-link button, .share-qr a) .share-icon { display: none; }
 }
+
+.site-footer a:any-link, .site-footer a:hover, .site-footer a:focus-visible { text-decoration: none; }
+.update-editor { display: grid; gap: .55rem; }
+.update-editor-tools { display: flex; flex-wrap: wrap; gap: .35rem; }
+.update-editor-tools button {
+  padding: .3rem .55rem; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); font-size: .86rem;
+}
+.update-editor-tools button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.update-editor .tiptap {
+  min-height: 9rem; padding: .75rem; background: var(--surface);
+  border: 1px solid var(--line); border-radius: .45rem; overflow-wrap: anywhere;
+}
+.update-editor .tiptap:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.update-editor .tiptap > :first-child, .campaign-update-body > :first-child { margin-top: 0; }
+.campaign-update-body { overflow-wrap: anywhere; }

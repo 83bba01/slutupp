@@ -1,3 +1,4 @@
+import { sanitizeUpdateHtml } from '../../../lib/update-format';
 import { CampaignTimeline } from '../../../components/campaign-timeline';
 import { CampaignMap } from '../../../components/campaign-map';
 import { contactCampaign } from '../../../lib/campaign-contact';
@@ -58,10 +59,10 @@ export default async function CampaignPage({ params, searchParams }: {
     }),
     db().campaignUpdate.findMany({
       where: { campaignId: campaign.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
-      select: { id: true, title: true, body: true, createdAt: true },
+      select: { id: true, title: true, body: true, bodyIsHtml: true, createdAt: true },
     }),
     typeof uppdatering === 'string' && /^[a-z0-9]{1,30}$/.test(uppdatering) ? db().campaignUpdate.findFirst({
-      where: { id: uppdatering, campaignId: campaign.id }, select: { id: true, title: true, body: true, createdAt: true },
+      where: { id: uppdatering, campaignId: campaign.id }, select: { id: true, title: true, body: true, bodyIsHtml: true, createdAt: true },
     }) : null,
   ]);
   if (linkedUpdate && !updates.some(update => update.id === linkedUpdate.id)) updates.unshift(linkedUpdate);
@@ -226,7 +227,9 @@ export default async function CampaignPage({ params, searchParams }: {
       {updates.map(update => <article className="campaign-update" id={'uppdatering-' + update.id} key={update.id}>
         <time dateTime={update.createdAt.toISOString()}>{update.createdAt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })}</time>
         <h3>{update.title}</h3>
-        <p className="campaign-body">{update.body}</p>
+        {update.bodyIsHtml
+          ? <div className="campaign-update-body" dangerouslySetInnerHTML={{ __html: sanitizeUpdateHtml(update.body) }} />
+          : <p className="campaign-body">{update.body}</p>}
       </article>)}
     </section>}
     {campaign.locationAddress?.trim() && <CampaignMap address={campaign.locationAddress}

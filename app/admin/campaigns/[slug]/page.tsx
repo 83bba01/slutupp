@@ -86,6 +86,7 @@ export default async function CampaignSettings({ params, searchParams }: {
   return <main>
     <p><Link href="/admin/campaigns">Back to campaigns</Link></p>
     <h1>Edit campaign settings</h1>
+    <p><Link href={'/kampanj/' + encodeURIComponent(slug) + '/hantera#uppdateringar'}>Kampanjuppdateringar</Link></p>
     {status && <p role="status">{status === 'saved' ? 'Campaign settings saved.' : status === 'email-requested' ? 'An email will be sent if the requested change is available.' : 'The settings could not be saved. Check the fields and try again.'}</p>}
     <form action={save}>
       <label>Title<input name="title" defaultValue={campaign.title} required maxLength={191} /></label>

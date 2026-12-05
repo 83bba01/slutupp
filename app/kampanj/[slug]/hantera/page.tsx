@@ -1,3 +1,5 @@
+import { CampaignUpdateEditor } from '../../../../components/campaign-update-editor';
+import { updateEditorHtml } from '../../../../lib/update-format';
 import { saveCampaignUpdate } from '../../../../lib/campaign-updates';
 import { pdfRetentionMs } from '../../../../lib/signature-pdf-files';
 import { campaignLinkFields, readCampaignLinks } from '../../../../lib/campaign-fields';
@@ -5,7 +7,7 @@ import { CampaignAddress } from '../../../../components/campaign-map';
 import { checkMapAddress } from '../../../../lib/google-maps';
 import QRCode from 'qrcode';
 import { CampaignSharing, SwishNumber } from '../../../../components/campaign-sharing';
-import { adminLogout, archiveCampaign, requestSignatures, setCampaignImage } from '../../../../lib/campaign-tools';
+import { adminAccess, adminLogout, archiveCampaign, requestSignatures, setCampaignImage } from '../../../../lib/campaign-tools';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -30,7 +32,10 @@ const labels: Record<string, string> = {
 const formValue = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
 const readSession = async (slug: string) => {
   const jar = await cookies();
-  return jar.get(adminCookie)?.value ?? jar.get(sessionCookie(slug))?.value ?? '';
+  const current = jar.get(adminCookie)?.value ?? jar.get(sessionCookie(slug))?.value;
+  if (current) return current;
+  const admin = await adminAccess();
+  return admin ? jar.get(admin.name)?.value ?? '' : '';
 };
 
 export default async function ManagePage({ params, searchParams }: {
@@ -144,15 +149,18 @@ export default async function ManagePage({ params, searchParams }: {
       title: formValue(form, 'title'),
       body: formValue(form, 'body'),
       mail: form.get('mail') === 'yes',
+      bodyIsHtml: true,
     });
     redirect(path + '?status=update-' + result + '#uppdateringar');
   }
 
   async function logout() {
     'use server';
-    if ((await cookies()).has(adminCookie)) await adminLogout();
-    await revokeSession(slug, await readSession(slug));
-    (await cookies()).delete(sessionCookie(slug));
+    const jar = await cookies();
+    const scoped = jar.get(sessionCookie(slug))?.value;
+    if (jar.has(adminCookie) || !scoped) await adminLogout();
+    if (scoped) await revokeSession(slug, scoped);
+    jar.delete(sessionCookie(slug));
     redirect(path);
   }
 
@@ -197,7 +205,7 @@ export default async function ManagePage({ params, searchParams }: {
       <Link href="#kampanjinnehall">Innehåll</Link>
       <Link href="#kampanjbild">Bild</Link>
       <Link href="#kampanjlankar">Länkar</Link>
-      {(access.role === 'owner' || access.role === 'editor') && <Link href="#uppdateringar">Uppdateringar</Link>}
+      <Link href="#uppdateringar">Uppdateringar</Link>
       <Link href="#begar-utskrift">Utskrifter</Link>
       <Link href="#avancerat">Avancerat</Link>
     </nav>
@@ -255,7 +263,7 @@ export default async function ManagePage({ params, searchParams }: {
         <button>Spara länkar</button>
       </form>
     </details>
-    {(access.role === 'owner' || access.role === 'editor') && <section id="uppdateringar">
+    <section id="uppdateringar">
       <h2>Kampanjuppdateringar</h2>
       {status?.startsWith('update-') && <p role="status">{status === 'update-queued' ? 'Uppdateringen är publicerad och mejlutskicket är köat.'
         : status === 'update-saved' ? 'Uppdateringen har sparats.'
@@ -263,7 +271,7 @@ export default async function ManagePage({ params, searchParams }: {
         : 'Uppdateringen kunde inte sparas. Kontrollera fälten och kampanjens status.'}</p>}
       <form action={saveUpdate}>
         <label>Rubrik<input name="title" required maxLength={191} /></label>
-        <label>Uppdatering<textarea name="body" required maxLength={6000} rows={5} /></label>
+        <CampaignUpdateEditor key={updates[0]?.id ?? 'new'} />
         <label><input type="checkbox" name="mail" value="yes" /> Mejla dem som har valt att få kampanjuppdateringar</label>
         <button>Publicera uppdatering</button>
       </form>
@@ -274,11 +282,11 @@ export default async function ManagePage({ params, searchParams }: {
         <form action={saveUpdate}>
           <input type="hidden" name="id" value={update.id} />
           <label>Rubrik<input name="title" required maxLength={191} defaultValue={update.title} /></label>
-          <label>Uppdatering<textarea name="body" required maxLength={6000} rows={5} defaultValue={update.body} /></label>
+          <CampaignUpdateEditor key={update.editedAt?.toISOString() ?? update.id} initialHtml={updateEditorHtml(update.body, update.bodyIsHtml)} />
           <button>Spara redigering</button>
         </form>
       </details>)}
-    </section>}
+    </section>
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
     <section id="begar-utskrift">
       <h2>Utskrifter av underskrifter</h2>

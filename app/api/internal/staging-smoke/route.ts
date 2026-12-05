@@ -183,9 +183,13 @@ export async function POST(request: Request) {
       throw new Error('Campaign update limit or initial mail queue failed');
     }
     const update = await db().campaignUpdate.findFirstOrThrow({ where: { campaignId: campaign.id } });
-    if (await saveCampaignUpdate(campaign.slug, publicationSession, { id: update.id, title: 'Edited', body: 'Edited text', mail: false }) !== 'saved' ||
+    if (await saveCampaignUpdate(campaign.slug, publicationSession, { id: update.id, title: 'Edited', body: '<h3>Edited</h3><p><strong>Edited text</strong></p><img alt="Excluded">', bodyIsHtml: true, mail: false }) !== 'saved' ||
         await db().campaignUpdate.count({ where: { campaignId: campaign.id, mailRequested: true } }) !== 1) {
       throw new Error('Editing must preserve the original mail queue');
+    }
+    const formattedUpdate = await db().campaignUpdate.findUniqueOrThrow({ where: { id: update.id } });
+    if (!formattedUpdate.bodyIsHtml || formattedUpdate.body !== '<h3>Edited</h3><p><strong>Edited text</strong></p>') {
+      throw new Error('Campaign update formatting must preserve supported markup and discard unsupported tags');
     }
 
     const printout = await db().signatureRequest.findFirstOrThrow({
