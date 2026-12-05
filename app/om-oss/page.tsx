@@ -6,12 +6,12 @@ export const metadata: Metadata = { title: 'Om oss | SlutUpp' };
 export default function AboutPage() {
   return <main className="information-page">
     <article>
-      <h1>Om SlutUpp</h1>
-      <p>På SlutUpp kan du starta en namninsamling, samla stöd för en fråga eller skriva under för en förändring du vill se.</p>
+      <h1>Tusen röster hörs högre än en!</h1>
       <h2>Vår vision</h2>
-      <p>Vi vill göra det enklare att gå från idé till handling. En namninsamling kan samla grannar kring en lokal fråga eller ge människor i hela landet en gemensam röst.</p>
-      <h2>Vem står bakom SlutUpp?</h2>
-      <p>SlutUpp grundades av Babak, som till vardags arbetar som kirurg i Stockholm. Han startade plattformen för att fler skulle kunna lyfta frågor de bryr sig om och hitta andra som vill driva dem vidare.</p>
+      <p>SlutUpp är en demokratisk plattform för dig som vill samla människor kring en fråga. Här kan du starta en namninsamling, få stöd för ett initiativ eller själv skriva under.</p>
+      <p>Vi tror att en idé från en enda person kan växa till en rörelse. Därför vill vi göra det lättare att gå från idé till handling, både när en fråga berör ett kvarter och när den angår hela landet. Fler ska kunna göra sina röster hörda och påverka det samhälle de lever i.</p>
+      <h2>Vem ligger bakom SlutUpp?</h2>
+      <p>Jag heter Babak och arbetar till vardags som kirurg i Stockholm. Jag startade SlutUpp för att människor ska kunna lyfta frågor de bryr sig om, hitta andra som delar deras engagemang och tillsammans driva fram förändring.</p>
       <p><Link href="/kampanj/skapa">Skapa en namninsamling</Link> · <Link href="/contact">Kontakta oss</Link></p>
     </article>
   </main>;

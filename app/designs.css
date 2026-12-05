@@ -392,3 +392,18 @@ details[open] > summary { margin-bottom: .65rem; }
 .information-page article > :last-child { margin-block-end: 0; }
 .information-page article h2:not(:first-child) { margin-block-start: 1.65rem; }
 .information-page time { color: var(--muted); font-size: .9rem; }
+.footer-social-link { display: inline-flex; gap: .5rem; align-items: center; }
+.contact-page { max-width: 62rem; }
+.site-contact-intro {
+  padding: clamp(1.6rem, 5vw, 3.75rem);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--hero), var(--hero-end));
+}
+.site-contact-intro h1 { margin-block-end: .8rem; }
+.site-contact-intro p { margin: 0; max-width: 34ch; font-size: 1.12rem; }
+.site-contact-card { margin: 1rem 0 0; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.site-contact-card > p { margin-block: 0 1.25rem; }
+@media screen and (min-width: 52rem) {
+  .contact-page { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: start; gap: 1.25rem; }
+  .site-contact-card { margin: 0; }
+}

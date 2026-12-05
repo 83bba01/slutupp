@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ShareIcon } from './share-icon';
 import { DesignPicker } from './design-picker';
 
 const live = 'https://www.slutupp.se';
@@ -26,7 +27,7 @@ export function SiteFooter() {
       <div>
         <Link href="/" className="site-brand">SlutUpp</Link>
         <p>SlutUpp är en demokratisk plattform där du kan starta en namninsamling, samla stöd för en fråga eller skriva under en kampanj du vill stödja.</p>
-        <p><a href="https://www.facebook.com/profile.php?id=61584201713613">SlutUpp på Facebook</a></p>
+        <p><a className="footer-social-link" href="https://www.facebook.com/profile.php?id=61584201713613"><ShareIcon name="facebook" /> SlutUpp på Facebook</a></p>
         <small>© {new Date().getFullYear()} SlutUpp</small>
       </div>
       <nav aria-label="Sidfotslänkar">

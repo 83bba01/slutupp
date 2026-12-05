@@ -43,11 +43,15 @@ async function contactSlutupp(form: FormData) {
 
 export default function ContactPage() {
   const siteKey = process.env.RECAPTCHA_SECRET_KEY ? process.env.RECAPTCHA_SITE_KEY ?? '' : '';
-  return <main className="information-page">
-    <article>
-      <h1>Kontakt</h1>
-      <p>Har du frågor om SlutUpp? Skriv till oss här.</p>
+  return <main className="contact-page">
+    <header className="site-contact-intro">
+      <h1>Hör gärna av dig</h1>
+      <p>Behöver du hjälp med en namninsamling, eller har du en idé för hur vi kan göra SlutUpp bättre? Vi vill gärna höra från dig.</p>
+    </header>
+    <section className="site-contact-card" aria-labelledby="contact-form-heading">
+      <h2 id="contact-form-heading">Skriv till oss</h2>
+      <p>Gäller det en specifik namninsamling? Lägg gärna med länken i ditt meddelande.</p>
       <SiteContactForm send={contactSlutupp} siteKey={siteKey} captchaAction={captchaAction} />
-    </article>
+    </section>
   </main>;
 }
