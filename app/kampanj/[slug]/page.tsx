@@ -247,11 +247,11 @@ export default async function CampaignPage({ params, searchParams }: {
       </ul>
       {(commentPage > 1 || comments.length > commentsPerPage) && <nav className="comment-pagination" aria-label="Bläddra bland kommentarer">
         {commentPage > 1
-          ? <Link href={commentHref(commentPage - 1)}><ShareIcon name="previous" />Nyare kommentarer</Link>
-          : <span aria-disabled="true"><ShareIcon name="previous" />Nyare kommentarer</span>}
+          ? <Link href={commentHref(commentPage - 1)}><ShareIcon name="previous" />Nyare</Link>
+          : <span aria-disabled="true"><ShareIcon name="previous" />Nyare</span>}
         {comments.length > commentsPerPage
-          ? <Link href={commentHref(commentPage + 1)}>Äldre kommentarer<ShareIcon name="next" /></Link>
-          : <span aria-disabled="true">Äldre kommentarer<ShareIcon name="next" /></span>}
+          ? <Link href={commentHref(commentPage + 1)}>Äldre<ShareIcon name="next" /></Link>
+          : <span aria-disabled="true">Äldre<ShareIcon name="next" /></span>}
       </nav>}
     </section>}
     <CampaignTimeline milestones={campaign.milestones} updates={updates} now={now} />

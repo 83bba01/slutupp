@@ -297,6 +297,10 @@ details[open] > summary { margin-bottom: .65rem; }
 .campaign-comment button.comment-report-button:hover, .campaign-report-bottom button.campaign-report-button:hover {
   color: var(--accent);
 }
+@media screen and (max-width: 51.999rem) {
+  .recent-comments .campaign-comment { padding-block-start: 2.85rem; }
+  .campaign-comment > header { padding-inline: 0; }
+}
 .campaign-comment > .campaign-body { margin-block-end: 0; }
 .campaign-comment:has(.comment-report-button[aria-expanded="true"]) > .campaign-body { margin-block-end: .65rem; }
 .campaign-sharing .share-print { color: var(--accent); background: transparent; padding: .35rem .6rem; font-weight: 400; }
@@ -374,7 +378,7 @@ details[open] > summary { margin-bottom: .65rem; }
   border: 1px solid var(--line); color: var(--accent); background: var(--surface);
 }
 .signature-pagination button:hover:not(:disabled) { background: var(--hero-end); }
-.comment-pagination { margin-block-start: .9rem; }
+.comment-pagination { justify-content: center; gap: 1.25rem; margin-block-start: .9rem; }
 .comment-pagination :is(a, span) { display: inline-flex; align-items: center; gap: .3rem; text-decoration: none; }
 .comment-pagination span { color: var(--muted); opacity: .7; }
 .comment-pagination svg { flex: none; }
