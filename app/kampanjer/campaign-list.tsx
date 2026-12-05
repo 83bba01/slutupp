@@ -56,27 +56,25 @@ export default async function CampaignList({ searchParams, category = '' }: {
         const count = campaign.confirmedSignatureCount;
         const goal = goals.find(item => item.switchAt === null || item.switchAt > count);
         return <article className="campaign-list-card" key={campaign.slug}>
-          <h2><Link href={path} title={campaign.title}>{campaign.title}</Link></h2>
-          <div className="campaign-list-card-details">
-            {campaign.image && <Link className="campaign-list-thumbnail" href={path} aria-label={campaign.title}>
-              <img className="campaign-list-image" src={path + '/bild'} alt="" loading="lazy" />
-            </Link>}
-            <div className="campaign-list-card-meta">
-              <p className="campaign-byline">
-                {campaign.profileImage && <img className="campaign-avatar" src={path + '/profilbild'} alt="" width={28} height={28} loading="lazy" />}
-                <span>Av {campaign.organizerName}</span>
-              </p>
-              <p className="campaign-list-count">
-                <strong>{count.toLocaleString('sv-SE')}</strong> {count === 1 ? 'underskrift' : 'underskrifter'}
-                {goal && <> · Mål: <strong>{goal.threshold.toLocaleString('sv-SE')}</strong></>}
-                {campaign.status === 'closed' && ' · Stängd'}
-              </p>
-              {goal && <progress aria-label={'Framsteg mot målet för ' + campaign.title}
-                value={Math.min(count, goal.threshold)} max={goal.threshold} />}
-              {campaign.categories.length > 0 && <ul className="campaign-category-links" aria-label="Kategorier">
-                {campaign.categories.map(({ category }) => <li key={category.slug}><Link href={listUrl(1, category.slug)}>{category.name}</Link></li>)}
-              </ul>}
-            </div>
+          {campaign.image && <Link className="campaign-list-thumbnail" href={path} aria-label={campaign.title}>
+            <img className="campaign-list-image" src={path + '/bild'} alt="" loading="lazy" />
+          </Link>}
+          <h2><Link href={path}>{campaign.title}</Link></h2>
+          <div className="campaign-list-card-meta">
+            <p className="campaign-byline">
+              {campaign.profileImage && <img className="campaign-avatar" src={path + '/profilbild'} alt="" width={28} height={28} loading="lazy" />}
+              <span>Av {campaign.organizerName}</span>
+            </p>
+            <p className="campaign-list-count">
+              <strong>{count.toLocaleString('sv-SE')}</strong> {count === 1 ? 'underskrift' : 'underskrifter'}
+              {goal && <> · Mål: <strong>{goal.threshold.toLocaleString('sv-SE')}</strong></>}
+              {campaign.status === 'closed' && ' · Stängd'}
+            </p>
+            {goal && <progress aria-label={'Framsteg mot målet för ' + campaign.title}
+              value={Math.min(count, goal.threshold)} max={goal.threshold} />}
+            {campaign.categories.length > 0 && <ul className="campaign-category-links" aria-label="Kategorier">
+              {campaign.categories.map(({ category }) => <li key={category.slug}><Link href={listUrl(1, category.slug)}>{category.name}</Link></li>)}
+            </ul>}
           </div>
         </article>;
       })}

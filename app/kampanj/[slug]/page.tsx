@@ -8,6 +8,7 @@ import { CampaignPageShell } from '../../../components/campaign-page-shell';
 import { RecentSignatures } from '../../../components/recent-signatures';
 import { ShareIcon } from '../../../components/share-icon';
 import { CampaignSharing } from '../../../components/campaign-sharing';
+import { CommentPagination } from '../../../components/comment-pagination';
 import { CommentReport } from '../../../components/comment-report';
 import { campaignReportAction, createCampaignReport, createCommentReport, parseReport, reportAction, verifyReportCaptcha } from '../../../lib/comment-reports';
 import { elapsedTime } from '../../../lib/relative-time';
@@ -158,9 +159,6 @@ export default async function CampaignPage({ params, searchParams }: {
   }
 
   return <CampaignPageShell key={campaign.id} signatures={campaign.confirmedSignatureCount}>
-    <nav className="campaign-page-navigation" aria-label="Kampanjnavigering">
-      <Link href={campaignPath + '/hantera'}>Hantera kampanj</Link>
-    </nav>
     <div className="campaign-overview">
     <div className="campaign-content">
     <article className="campaign-intro">
@@ -228,7 +226,7 @@ export default async function CampaignPage({ params, searchParams }: {
       imagePath={process.env.GOOGLE_MAPS_API ? campaignPath + '/karta' : undefined} />}
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} flyerPath={campaignPath + '/flyer'} />
     {(comments.length > 0 || commentPage > 1) && <section id="kommentarer">
-      <h2 id="recent-comments-title">Kommentarer ({campaign.publicCommentCount.toLocaleString('sv-SE')})</h2>
+      <h2 id="recent-comments-title">Kommentarer <span className="campaign-comment-count">({campaign.publicCommentCount.toLocaleString('sv-SE')})</span></h2>
       <ul className="recent-comments" tabIndex={0} aria-labelledby="recent-comments-title">
       {comments.slice(0, commentsPerPage).map(comment => <li key={comment.id}><article className="campaign-comment">
         <span className="campaign-comment-quote" aria-hidden="true">“</span>
@@ -239,14 +237,10 @@ export default async function CampaignPage({ params, searchParams }: {
         <CommentReport id={comment.id} siteKey={siteKey} action={reportAction} report={report} />
       </article></li>)}
       </ul>
-      {(commentPage > 1 || comments.length > commentsPerPage) && <nav className="comment-pagination" aria-label="Bläddra bland kommentarer">
-        {commentPage > 1
-          ? <Link href={commentHref(commentPage - 1)}><ShareIcon name="previous" />Nyare</Link>
-          : <span aria-disabled="true"><ShareIcon name="previous" />Nyare</span>}
-        {comments.length > commentsPerPage
-          ? <Link href={commentHref(commentPage + 1)}>Äldre<ShareIcon name="next" /></Link>
-          : <span aria-disabled="true">Äldre<ShareIcon name="next" /></span>}
-      </nav>}
+      {(commentPage > 1 || comments.length > commentsPerPage) &&
+        <CommentPagination page={commentPage}
+          previous={commentPage > 1 ? commentHref(commentPage - 1) : null}
+          next={comments.length > commentsPerPage ? commentHref(commentPage + 1) : null} />}
     </section>}
     <CampaignTimeline milestones={campaign.milestones} updates={updates} now={now} />
     </div>
@@ -307,6 +301,9 @@ export default async function CampaignPage({ params, searchParams }: {
     <div className="campaign-report-footer">
       <CommentReport campaign id={'kampanj-botten-' + campaign.id} siteKey={siteKey} action={campaignReportAction}
         report={reportCampaign} buttonText="Granska kampanjen" />
+      <nav className="campaign-page-navigation" aria-label="Kampanjnavigering">
+        <Link href={campaignPath + '/hantera'}>Hantera kampanj</Link>
+      </nav>
     </div>
   </CampaignPageShell>;
 }

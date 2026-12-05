@@ -28,6 +28,10 @@
 .meta dd { font-weight: 650; }
 .invitation { display: grid; gap: 2mm; padding-top: 2mm; text-align: center; }
 .invitation p { font-size: .8rem; font-weight: 650; }
+.promotion::before {
+  content: ''; display: block; width: min(60%, 44mm); margin: 0 auto 2mm;
+  border-top: 1px solid #b1c2b9;
+}
 .invitation a { color: #17241d; text-decoration: none; }
 .page[data-copies="2"] { max-width: 273mm; }
 @media (min-width: 40rem), print {

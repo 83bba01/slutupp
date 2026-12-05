@@ -151,6 +151,12 @@ details[open] > summary { margin-bottom: .65rem; }
 .campaign-byline { color: var(--muted); font-size: .94rem; }
 .campaign-list-page { max-width: 76rem; }
 .campaign-results { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media screen and (min-width: 52rem) {
+  .campaign-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (min-width: 70rem) {
+  .campaign-results { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .campaign-results > article { border: 1px solid var(--line); box-shadow: var(--shadow); margin: 0; }
 .campaign-results h2 { font-size: 1.55rem; }
 .campaign-search { grid-template-columns: minmax(0, 32rem) max-content; align-items: end; }
@@ -314,7 +320,12 @@ body:has(.campaign-contact-panel[open]) { overflow: hidden; }
 .campaign-timeline-update:target > div {
   padding: .6rem .8rem; border-radius: .45rem; background: var(--hero-end);
 }
-.campaign-report-footer { margin-block-start: 1rem; }
+.campaign-report-footer {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: .75rem; align-items: end;
+  margin-block-start: 1rem;
+}
+.campaign-report-footer .campaign-page-navigation { justify-self: end; grid-column: 2; margin: 0; }
+.campaign-comment-count { font-size: .65em; color: var(--muted); }
 .campaign-report-bottom .campaign-report-button {
   display: inline-flex; align-items: center; gap: .45rem; line-height: 1.4;
 }
@@ -330,11 +341,8 @@ body:has(.campaign-contact-panel[open]) { overflow: hidden; }
 .campaign-category-links a:hover { background: var(--hero); }
 .campaign-list-card { min-width: 0; padding: clamp(.85rem, 3vw, 1.4rem); }
 .campaign-list-card h2 { margin: 0 0 .65rem; }
-.campaign-list-card h2 a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.campaign-list-card-details { display: flex; align-items: flex-start; gap: .75rem; }
-.campaign-list-card-meta { flex: 1; min-width: 0; }
-.campaign-list-thumbnail { flex: 0 0 clamp(3.75rem, 12vw, 8rem); }
-.campaign-list-thumbnail .campaign-list-image { margin: .15rem 0 0; }
+.campaign-list-card h2 a { display: block; overflow-wrap: anywhere; }
+.campaign-list-thumbnail { display: block; }
 .campaign-list-card .campaign-byline { display: flex; align-items: center; gap: .4rem; margin: 0 0 .25rem; }
 .campaign-list-count { margin: .15rem 0; }
 .campaign-list-card progress { display: block; width: 100%; max-width: 30rem; height: .55rem; accent-color: var(--accent); }
@@ -436,7 +444,12 @@ body:has(.campaign-contact-panel[open]) { overflow: hidden; }
   .sidebar-signatures .recent-signatures li { flex-basis: clamp(7.25rem, 38%, 7.5rem); box-sizing: border-box; }
   .sidebar-signatures time { font-size: .73rem; white-space: nowrap; }
 }
-.comment-pagination { justify-content: center; gap: 1.25rem; margin-block-start: .9rem; }
+.comment-pagination {
+  display: grid; grid-template-columns: repeat(2, 5rem); justify-content: center;
+  gap: 1.25rem; margin-block-start: .9rem;
+}
+.comment-pagination > :first-child { justify-self: end; }
+.comment-pagination > :last-child { justify-self: start; }
 .comment-pagination :is(a, span) { display: inline-flex; align-items: center; gap: .3rem; text-decoration: none; }
 .comment-pagination span { color: var(--muted); opacity: .7; }
 .comment-pagination svg { flex: none; }
@@ -471,3 +484,14 @@ body:has(.campaign-contact-panel[open]) { overflow: hidden; }
 .site-nav .site-cta:hover { text-decoration: none; }
 .campaign-sharing .share-link input { margin-top: 0; }
 .campaign-sharing .share-link button { align-self: stretch; height: auto; }
+
+@media screen and (min-width: 52rem) {
+  .campaign-page progress, .campaign-list-page progress {
+    appearance: none; display: block; width: 100%; height: .85rem;
+    padding: 0; border: 0; border-radius: 999px;
+    background: var(--line); color: var(--accent);
+  }
+  :is(.campaign-page, .campaign-list-page) progress::-webkit-progress-bar { background: var(--line); border-radius: 999px; }
+  :is(.campaign-page, .campaign-list-page) progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+  :is(.campaign-page, .campaign-list-page) progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+}
