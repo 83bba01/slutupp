@@ -116,12 +116,11 @@ details[open] > summary { margin-bottom: .65rem; }
 #uppdateringar details { margin-top: .75rem; }
 .campaign-byline { color: var(--muted); font-size: .94rem; }
 .campaign-list-page { max-width: 76rem; }
-.campaign-results { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.campaign-results { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 .campaign-results > article { border: 1px solid var(--line); box-shadow: var(--shadow); margin: 0; }
 .campaign-results h2 { font-size: 1.55rem; }
 .campaign-search { grid-template-columns: minmax(0, 32rem) max-content; align-items: end; }
 @media (min-width: 42rem) { .form-columns { grid-template-columns: 1fr 1fr; } }
-[data-design="redaktion"] .campaign-results, [data-design="klarhet"] .campaign-results { grid-template-columns: minmax(0, 1fr); max-width: 55rem; }
 [data-design="iris"] .campaign-results > article { border-top: 6px solid var(--hero); }
 [data-design="medborgare"] .campaign-results > article { border-inline-start: 4px solid var(--accent); }
 .campaign-figure { margin: 0 0 1.4rem; }
@@ -142,7 +141,6 @@ details[open] > summary { margin-bottom: .65rem; }
   [data-design="lerjord"] .campaign-intro::after { display: block; content: ''; clear: both; }
 }
 
-.campaign-signing-recap { display: none; }
 .campaign-overview > *, .campaign-signing-column > * { min-width: 0; }
 .campaign-signing-column > section, #skriv-under { border: 1px solid var(--line); box-shadow: var(--shadow); }
 .campaign-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
@@ -181,7 +179,6 @@ details[open] > summary { margin-bottom: .65rem; }
     display: grid; align-items: start; gap: 1.35rem;
     grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
   }
-  .campaign-signing-recap { display: block; }
   [data-design="redaktion"] .campaign-overview, [data-design="klarhet"] .campaign-overview { grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr); }
   [data-design="kustlinje"] .campaign-overview, [data-design="iris"] .campaign-overview { grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr); }
 }
@@ -245,14 +242,14 @@ details[open] > summary { margin-bottom: .65rem; }
   .campaign-sharing .share-link { flex-wrap: nowrap; }
   .campaign-sharing .share-link input { min-width: 0; }
   .campaign-sharing .share-actions { gap: .35rem; }
-  .campaign-sharing :is(.share-actions a, .share-actions button, .share-link button, .share-qr a) {
+  .campaign-sharing :is(.share-actions a, .share-actions button, .share-link button) {
     display: inline-grid; place-items: center; flex: none;
     width: 2.75rem; height: 2.75rem; padding: 0;
   }
   .campaign-sharing .share-qr img { width: 3rem; height: 3rem; }
 }
 @media screen and (min-width: 52rem), print {
-  .campaign-sharing :is(.share-link button, .share-qr a) .share-icon { display: none; }
+  .campaign-sharing .share-link button .share-icon { display: none; }
 }
 
 .site-footer a:any-link, .site-footer a:hover, .site-footer a:focus-visible { text-decoration: none; }
@@ -294,3 +291,44 @@ details[open] > summary { margin-bottom: .65rem; }
 }
 .campaign-report-bottom [id^="report-"] { position: static; max-width: 32rem; margin-block-start: .45rem; }
 .campaign-report-bottom > p { max-width: none; }
+
+.campaign-list-page a { text-decoration: none; }
+.campaign-category-links a {
+  display: inline-block; padding: .18rem .65rem; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--hero-end); color: var(--accent);
+  font-size: .85rem; text-decoration: none;
+}
+.campaign-category-links a:hover { background: var(--hero); }
+.campaign-list-card { min-width: 0; padding: clamp(.85rem, 3vw, 1.4rem); }
+.campaign-list-card h2 { margin: 0 0 .65rem; }
+.campaign-list-card h2 a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.campaign-list-card-details { display: flex; align-items: flex-start; gap: .75rem; }
+.campaign-list-card-meta { flex: 1; min-width: 0; }
+.campaign-list-thumbnail { flex: 0 0 clamp(3.75rem, 12vw, 8rem); }
+.campaign-list-thumbnail .campaign-list-image { margin: .15rem 0 0; }
+.campaign-list-card .campaign-byline { display: flex; align-items: center; gap: .4rem; margin: 0 0 .25rem; }
+.campaign-list-count { margin: .15rem 0; }
+.campaign-list-card progress { display: block; width: 100%; max-width: 30rem; height: .55rem; accent-color: var(--accent); }
+.campaign-list-card .campaign-category-links { margin: .55rem 0 0; }
+.campaign-avatar { display: block; object-fit: cover; border-radius: 50%; flex: none; }
+.campaign-recent-signatures { margin: 1.4rem 0 0; background: var(--surface); border: 1px solid var(--line); }
+.campaign-comment { position: relative; }
+.campaign-comment > header { padding-inline-end: 2rem; }
+.campaign-comment .comment-report-button {
+  position: absolute; inset: .4rem .4rem auto auto; padding: .35rem; margin: 0;
+  display: grid; place-items: center;
+}
+.campaign-comment > .campaign-body { margin-block-end: 0; }
+.campaign-comment:has(.comment-report-button[aria-expanded="true"]) > .campaign-body { margin-block-end: .65rem; }
+.campaign-sharing .share-print { color: var(--accent); background: transparent; padding: .35rem .6rem; }
+.campaign-sharing .share-print:hover { background: var(--hero-end); }
+.campaign-sharing .share-qr a { text-decoration: none; }
+@media screen and (min-width: 52rem) {
+  .campaign-signing-column {
+    position: sticky; top: 1rem; max-height: calc(100dvh - 2rem);
+    overflow-y: auto; padding: .25rem; scrollbar-width: thin;
+  }
+}
+@media screen and (max-width: 51.999rem) {
+  .campaign-sharing .share-print { padding: 0; }
+}

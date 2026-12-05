@@ -73,6 +73,7 @@ model Campaign {
   closedAt                DateTime?
   archivedAt              DateTime?
   image                   CampaignImage?
+  profileImage            CampaignProfileImage?
   signatureRequests       SignatureRequest[]
   updates                 CampaignUpdate[]
   reports                 CampaignReport[]
@@ -183,6 +184,12 @@ model CampaignChange {
 }
 
 model CampaignImage {
+  campaignId String   @id @db.VarChar(30)
+  content    Bytes    @db.MediumBlob
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+}
+
+model CampaignProfileImage {
   campaignId String   @id @db.VarChar(30)
   content    Bytes    @db.MediumBlob
   campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)

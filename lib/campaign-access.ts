@@ -243,7 +243,7 @@ export function campaignStatusUpdate(previous: Campaign['status'], next: Campaig
   };
 }
 
-export async function editCampaign(slug: string, session: string, data: EditFields & { bodyIsHtml?: boolean }, categoryIds: number[], ownerData: CampaignState) {
+export async function editCampaign(slug: string, session: string, data: EditFields & { bodyIsHtml?: boolean }, categoryIds: number[], ownerData: CampaignState, profileImage?: Uint8Array<ArrayBuffer> | null) {
   return transaction(async tx => {
     const access = await sessionAccess(slug, session, tx, true);
     if (!access) return false;
@@ -268,6 +268,16 @@ export async function editCampaign(slug: string, session: string, data: EditFiel
       await logChange(tx, campaignId, access.email, 'categories', previousCategories, nextCategories);
       await tx.campaignCategory.deleteMany({ where: { campaignId } });
       await tx.campaignCategory.createMany({ data: categoryIds.map(categoryId => ({ campaignId, categoryId })) });
+    }
+    if (profileImage !== undefined) {
+      if (profileImage) {
+        await tx.campaignProfileImage.upsert({
+          where: { campaignId: campaignId }, create: { campaignId: campaignId, content: profileImage }, update: { content: profileImage },
+        });
+      } else {
+        await tx.campaignProfileImage.deleteMany({ where: { campaignId: campaignId } });
+      }
+      await logChange(tx, campaignId, access.email, 'profileImage', null, profileImage ? 'Profilbild sparad' : 'Profilbild borttagen');
     }
     await tx.campaign.update({ where: { id: campaignId }, data: {
       ...changes, bodyIsHtml,

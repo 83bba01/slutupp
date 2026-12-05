@@ -25,12 +25,13 @@ type CampaignInput = Partial<CampaignLinks> & {
   visibility?: 'hidden' | 'public';
   initialStatus?: 'published' | 'closed';
   image?: Uint8Array<ArrayBuffer>;
+  profileImage?: Uint8Array<ArrayBuffer>;
   editorEmails?: string[];
   swishPhoneNumber?: string;
 };
 
 async function createCampaign(input: CampaignInput, email: string, publication?: { publicationTokenHash: string; publicationExpiresAt: Date }) {
-  const { categoryIds, initialStatus = 'published', image, editorEmails, swishPhoneNumber, ...campaign } = input;
+  const { categoryIds, initialStatus = 'published', image, profileImage, editorEmails, swishPhoneNumber, ...campaign } = input;
   if (!categoryIds.length || await db().category.count({ where: { id: { in: categoryIds } } }) !== categoryIds.length) {
     throw new Error('Välj minst en giltig kategori.');
   }
@@ -51,6 +52,7 @@ async function createCampaign(input: CampaignInput, email: string, publication?:
           closedAt: initialStatus === 'closed' ? new Date() : null,
           swishPhoneNumber, swishMessage, swishQr,
           image: image ? { create: { content: image } } : undefined,
+          profileImage: profileImage ? { create: { content: profileImage } } : undefined,
           editors: editorEmails?.length ? { create: editorEmails.map(email => ({ email })) } : undefined,
           visibility: campaign.visibility ?? 'hidden', publishedAt: publication ? null : new Date(),
           ...publication,

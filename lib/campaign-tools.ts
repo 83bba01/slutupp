@@ -35,7 +35,7 @@ export async function adminLogout() {
 export async function updateAdminCampaign(slug: string, settings: CampaignLinks & CampaignState & {
   title: string; organizerName: string; recipient: string; body: string; bodyIsHtml?: boolean;
   locationAddress: string | null;
-}, categoryIds: number[]) {
+}, categoryIds: number[], profileImage?: Uint8Array<ArrayBuffer> | null) {
   const access = await adminAccess();
   if (!access) return false;
   return transaction(async tx => {
@@ -64,6 +64,16 @@ export async function updateAdminCampaign(slug: string, settings: CampaignLinks 
       await tx.campaignCategory.deleteMany({ where: { campaignId: found.id } });
       await tx.campaignCategory.createMany({ data: categories.map(category => ({ campaignId: found.id, categoryId: category.id })) });
       await logChange(tx, found.id, access.email, 'categories', before, after);
+    }
+    if (profileImage !== undefined) {
+      if (profileImage) {
+        await tx.campaignProfileImage.upsert({
+          where: { campaignId: found.id }, create: { campaignId: found.id, content: profileImage }, update: { content: profileImage },
+        });
+      } else {
+        await tx.campaignProfileImage.deleteMany({ where: { campaignId: found.id } });
+      }
+      await logChange(tx, found.id, access.email, 'profileImage', null, profileImage ? 'Profilbild sparad' : 'Profilbild borttagen');
     }
     await tx.campaign.update({ where: { id: found.id }, data: {
       ...fields, bodyIsHtml, ...campaignStatusUpdate(campaign.status, settings.status),

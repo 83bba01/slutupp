@@ -1,3 +1,5 @@
+import { GET as campaignProfileImage } from '../../../kampanj/[slug]/profilbild/route';
+import { readCampaignProfileImage } from '../../../../lib/campaign-image';
 import { seedStagingCampaign } from '../../../../lib/staging-demo-campaign';
 import { saveCampaignUpdate, unsubscribeCampaignUpdates } from '../../../../lib/campaign-updates';
 import { GET as campaignSignaturePdf } from '../../../kampanj/[slug]/hantera/underskrifter/[id]/route';
@@ -42,6 +44,7 @@ export async function POST(request: Request) {
       'Pending signature was counted',
       'Signature verification failed',
       'Campaign image was not stored',
+      'Campaign profile image upload or public route failed',
       'Signature request limit must be shared by all managers of the campaign',
       'Campaign update limit or initial mail queue failed',
       'Editing must preserve the original mail queue',
@@ -224,6 +227,19 @@ async function runSmoke(request: Request) {
     if (!await setCampaignImage(campaign.slug, publicationSession, cover) ||
         !await db().campaignImage.findUnique({ where: { campaignId: campaign.id }, select: { campaignId: true } })) {
       throw new Error('Campaign image was not stored');
+    }
+
+    const profileForm = new FormData();
+    profileForm.set('profileImage', cover);
+    const profile = await readCampaignProfileImage(profileForm);
+    if (!profile || !await editCampaign(campaign.slug, publicationSession, editable, categoryIds,
+      { status: 'published', visibility: 'hidden' }, profile)) {
+      throw new Error('Campaign profile image upload or public route failed');
+    }
+    const profileResponse = await campaignProfileImage(request, { params: Promise.resolve({ slug: campaign.slug }) });
+    if (profileResponse.status !== 200 || profileResponse.headers.get('content-type') !== 'image/webp' ||
+        !Buffer.from(await profileResponse.arrayBuffer()).equals(profile)) {
+      throw new Error('Campaign profile image upload or public route failed');
     }
 
     if (await requestSignatures(campaign.slug, publicationSession, 'Smoke test handover', async () => {}) !== 'limited') {

@@ -1,3 +1,4 @@
+import { readCampaignProfileImage } from '../../../../lib/campaign-image';
 import { RichTextEditor } from '../../../../components/rich-text-editor';
 import { richTextEditorHtml, validateRichText } from '../../../../lib/rich-text';
 import { cookies } from 'next/headers';
@@ -23,7 +24,7 @@ export default async function CampaignSettings({ params, searchParams }: {
       where: { slug }, select: { title: true, body: true, bodyIsHtml: true, organizerName: true, recipient: true, status: true, publishedAt: true,
         facebookPageUrl: true, facebookGroupUrl: true, whatsappGroupUrl: true, telegramGroupUrl: true,
         instagramUrl: true, signalGroupUrl: true, websiteUrl: true, locationAddress: true,
-        swishPhoneNumber: true, image: { select: { campaignId: true } }, owner: { select: { email: true } },
+        swishPhoneNumber: true, profileImage: { select: { campaignId: true } }, image: { select: { campaignId: true } }, owner: { select: { email: true } },
         editors: { orderBy: { email: 'asc' }, select: { email: true, acceptedAt: true } },
         visibility: true, categories: { select: { categoryId: true } } },
     }),
@@ -48,7 +49,8 @@ export default async function CampaignSettings({ params, searchParams }: {
         !recipient || recipient.length > 191 || !body || !links || locationAddress.length > 512 ||
         (status !== 'published' && status !== 'closed' && status !== 'draft') || (visibility !== 'public' && visibility !== 'hidden') ||
         !categories.length || !categories.every(id => Number.isSafeInteger(id) && id > 0)) redirect(path + '?status=invalid');
-    const saved = await updateAdminCampaign(slug, { title, organizerName, recipient, body, bodyIsHtml: true, status, visibility, locationAddress: locationAddress || null, ...links }, categories);
+    const profileImage = await readCampaignProfileImage(form).catch(() => redirect(path + '?status=invalid'));
+    const saved = await updateAdminCampaign(slug, { title, organizerName, recipient, body, bodyIsHtml: true, status, visibility, locationAddress: locationAddress || null, ...links }, categories, profileImage);
     redirect(path + (saved ? '?status=saved' : '?status=invalid'));
   }
 
@@ -93,6 +95,8 @@ export default async function CampaignSettings({ params, searchParams }: {
     <form action={save}>
       <label>Title<input name="title" defaultValue={campaign.title} required maxLength={191} /></label>
       <label>Organizer<input name="organizerName" defaultValue={campaign.organizerName} required maxLength={191} /></label>
+      <label>Profilbild (frivilligt)<input name="profileImage" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+      {campaign.profileImage && <label><input name="removeProfileImage" type="checkbox" value="yes" /> Ta bort profilbild</label>}
       <label>Recipient<input name="recipient" defaultValue={campaign.recipient} required maxLength={191} /></label>
       <RichTextEditor label="Kampanjtext" initialHtml={richTextEditorHtml(campaign.body, campaign.bodyIsHtml)} />
       <label>Location address<input name="locationAddress" maxLength={512} defaultValue={campaign.locationAddress ?? ''} /></label>

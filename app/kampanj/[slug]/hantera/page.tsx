@@ -1,3 +1,4 @@
+import { readCampaignProfileImage } from '../../../../lib/campaign-image';
 import { RichTextEditor } from '../../../../components/rich-text-editor';
 import { richTextEditorHtml, validateRichText } from '../../../../lib/rich-text';
 import { saveCampaignUpdate } from '../../../../lib/campaign-updates';
@@ -26,7 +27,7 @@ const labels: Record<string, string> = {
   instagramUrl: 'Instagram', telegramGroupUrl: 'Telegram-grupp', whatsappGroupUrl: 'WhatsApp-grupp',
   signalGroupUrl: 'Signal-grupp', websiteUrl: 'Hemsida', categories: 'Kategorier', status: 'Status',
   visibility: 'Synlighet', invitation: 'Inbjudan skickad', invitationAccepted: 'Inbjudan accepterad',
-  image: 'Kampanjbild', accessRemoved: 'Åtkomst borttagen', swishPhoneNumber: 'Swish-nummer', ownerEmail: 'Ägarens e-postadress',
+  profileImage: 'Profilbild', image: 'Kampanjbild', accessRemoved: 'Åtkomst borttagen', swishPhoneNumber: 'Swish-nummer', ownerEmail: 'Ägarens e-postadress',
 };
 
 const formValue = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
@@ -72,10 +73,13 @@ export default async function ManagePage({ params, searchParams }: {
       (data.locationAddress?.length ?? 0) > 512 ||
       !categoryIds.length || !categoryIds.every(id => Number.isSafeInteger(id) && id > 0)) redirect(path + '?status=invalid');
     const campaignStatus = form.get('status');
-    const saved = await editCampaign(slug, await readSession(slug), { ...data, body, bodyIsHtml: true }, categoryIds, {
+    const session = await readSession(slug);
+    if (!await sessionAccess(slug, session)) redirect(path + '?status=invalid');
+    const profileImage = await readCampaignProfileImage(form).catch(() => redirect(path + '?status=image-invalid'));
+    const saved = await editCampaign(slug, session, { ...data, body, bodyIsHtml: true }, categoryIds, {
       status: campaignStatus === 'closed' || campaignStatus === 'draft' ? campaignStatus : 'published',
       visibility: form.get('visibility') === 'public' ? 'public' : 'hidden',
-    });
+    }, profileImage);
     redirect(path + (saved ? '?status=saved' : '?status=invalid'));
   }
 
@@ -179,7 +183,7 @@ export default async function ManagePage({ params, searchParams }: {
       where: { id: access.campaign.id },
       select: {
         ...Object.fromEntries([...editableFields, ...campaignLinkFields].map(field => [field, true])) as Record<typeof editableFields[number] | typeof campaignLinkFields[number], true>,
-        bodyIsHtml: true, status: true, visibility: true, swishPhoneNumber: true, shortCode: true, image: { select: { campaignId: true } },
+        profileImage: { select: { campaignId: true } }, bodyIsHtml: true, status: true, visibility: true, swishPhoneNumber: true, shortCode: true, image: { select: { campaignId: true } },
         categories: { select: { categoryId: true } }, editors: { orderBy: { email: 'asc' } },
       },
     }),
@@ -227,9 +231,11 @@ export default async function ManagePage({ params, searchParams }: {
       <form action={save}>
         <label>Rubrik<input name="title" defaultValue={campaign.title} required maxLength={191} /></label>
         <RichTextEditor label="Kampanjtext" initialHtml={richTextEditorHtml(campaign.body, campaign.bodyIsHtml)} />
-        {(['organizerName', 'recipient'] as const).map(field => <label key={field}>{labels[field]}
-          <input name={field} defaultValue={campaign[field]} required maxLength={191} />
-        </label>)}
+        <label>{labels.organizerName}<input name="organizerName" defaultValue={campaign.organizerName} required maxLength={191} /></label>
+        {campaign.profileImage && <img className="campaign-avatar" src={'/kampanj/' + encodeURIComponent(slug) + '/profilbild'} width={48} height={48} alt="" />}
+        <label>Profilbild (frivilligt)<input name="profileImage" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+        {campaign.profileImage && <label><input name="removeProfileImage" type="checkbox" value="yes" /> Ta bort profilbild</label>}
+        <label>{labels.recipient}<input name="recipient" defaultValue={campaign.recipient} required maxLength={191} /></label>
         <CampaignAddress value={campaign.locationAddress ?? ''}
           check={process.env.GOOGLE_MAPS_API ? checkAddress : undefined} />
         <fieldset className="campaign-category-options"><legend>Kategorier</legend>{categories.map(category => <label key={category.id}>

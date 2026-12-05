@@ -3,7 +3,7 @@ import { validateRichText } from '../../../lib/rich-text';
 import { validEmail } from '../../../lib/campaign-access';
 import { CampaignAddress } from '../../../components/campaign-map';
 import { campaignLinkFields, campaignLinkLabels, readCampaignLinks } from '../../../lib/campaign-fields';
-import { prepareCampaignImage } from '../../../lib/campaign-image';
+import { prepareCampaignImage, readCampaignProfileImage } from '../../../lib/campaign-image';
 import { normalizeSwishNumber } from '../../../lib/swish';
 import { notFound, redirect } from 'next/navigation';
 import { requestCampaignPublication } from '../../../lib/campaigns';
@@ -42,9 +42,11 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
     }
     const image = upload instanceof File && upload.size ? await prepareCampaignImage(upload).catch(() => null) : undefined;
     if (image === null) redirect('/kampanj/skapa?status=image-invalid');
+    const profileImage = await readCampaignProfileImage(form).catch(() => null);
+    if (profileImage === null) redirect('/kampanj/skapa?status=image-invalid');
     try {
       await requestCampaignPublication({
-        title, organizerName, recipient, body, bodyIsHtml: true, categoryIds, ...links, image, editorEmails,
+        title, organizerName, recipient, body, bodyIsHtml: true, categoryIds, ...links, image, profileImage, editorEmails,
         initialStatus: form.get('status') === 'closed' ? 'closed' : 'published',
         visibility: form.get('visibility') === 'hidden' ? 'hidden' : 'public',
         locationAddress: locationAddress || undefined, swishPhoneNumber: swishPhoneNumber ?? undefined,
@@ -67,7 +69,10 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
       <label>Rubrik<input name="title" maxLength={191} required /></label>
       <RichTextEditor label="Kampanjtext" />
       <div className="form-columns">
-        <label>Vem står bakom kampanjen?<input name="organizer" maxLength={191} required /></label>
+        <div>
+          <label>Vem står bakom kampanjen?<input name="organizer" maxLength={191} required /></label>
+          <label>Profilbild (frivilligt)<input name="profileImage" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+        </div>
         <label>Vem riktar sig kampanjen till?<input name="recipient" maxLength={191} required /></label>
       </div>
       <CampaignAddress value="" />
