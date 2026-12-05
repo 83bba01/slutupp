@@ -243,7 +243,7 @@ export function campaignStatusUpdate(previous: Campaign['status'], next: Campaig
   };
 }
 
-export async function editCampaign(slug: string, session: string, data: EditFields, categoryIds: number[], ownerData: CampaignState) {
+export async function editCampaign(slug: string, session: string, data: EditFields & { bodyIsHtml?: boolean }, categoryIds: number[], ownerData: CampaignState) {
   return transaction(async tx => {
     const access = await sessionAccess(slug, session, tx, true);
     if (!access) return false;
@@ -256,8 +256,9 @@ export async function editCampaign(slug: string, session: string, data: EditFiel
     if (!categories.length || categories.length !== categoryIds.length) return false;
     const previousCategories = previous.categories.map(item => item.category.name).sort().join(', ');
     const nextCategories = categories.map(item => item.name).sort().join(', ');
+    const { bodyIsHtml = false, ...fields } = data;
     const changes: Partial<Record<typeof editableFields[number] | 'status' | 'visibility', string | null>> = {
-      ...data, ...(canChangeStatus ? ownerData : {}),
+      ...fields, ...(canChangeStatus ? ownerData : {}),
     };
     for (const [field, value] of Object.entries(changes)) {
       const oldValue = previous[field as keyof typeof changes];
@@ -269,7 +270,7 @@ export async function editCampaign(slug: string, session: string, data: EditFiel
       await tx.campaignCategory.createMany({ data: categoryIds.map(categoryId => ({ campaignId, categoryId })) });
     }
     await tx.campaign.update({ where: { id: campaignId }, data: {
-      ...changes,
+      ...changes, bodyIsHtml,
       ...(canChangeStatus ? campaignStatusUpdate(previous.status, ownerData.status) : {}),
     } as Prisma.CampaignUpdateInput });
     return true;

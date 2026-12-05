@@ -42,6 +42,7 @@ model Campaign {
   title                   String              @db.VarChar(191)
   recipient               String              @db.VarChar(191)
   body                    String              @db.LongText
+  bodyIsHtml              Boolean             @default(false)
   coverImageKey           String?             @db.VarChar(512)
   coverImageAlt           String?             @db.VarChar(255)
   status                  CampaignStatus      @default(draft)

@@ -104,7 +104,9 @@ button.comment-report-button { color: var(--accent); background: transparent; }
 }
 .campaign-edit-form > section { display: grid; gap: .85rem; margin: 0; border: 1px solid var(--line); }
 .form-columns { display: grid; gap: .85rem; }
-.campaign-edit-form fieldset label { display: inline-flex; gap: .4rem; margin: .25rem .75rem .25rem 0; }
+.campaign-category-options label {
+  display: inline-flex; gap: .35rem; align-items: baseline; margin: .2rem .85rem .2rem 0;
+}
 .campaign-edit-form details, #kampanjlankar, #uppdateringar details {
   padding: .8rem 1rem; border: 1px solid var(--line); border-radius: max(4px, calc(var(--radius) / 2));
 }
@@ -274,5 +276,5 @@ details[open] > summary { margin-bottom: .65rem; }
   border: 1px solid var(--line); border-radius: .45rem; overflow-wrap: anywhere;
 }
 .update-editor .tiptap:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-.update-editor .tiptap > :first-child, .campaign-update-body > :first-child { margin-top: 0; }
-.campaign-update-body { overflow-wrap: anywhere; }
+.update-editor .tiptap > :first-child, .rich-text-body > :first-child { margin-top: 0; }
+.rich-text-body { white-space: normal; }

@@ -1,17 +1,13 @@
-import sanitizeHtml from 'sanitize-html';
-import { sanitizeUpdateHtml } from './update-format';
+import { validateRichText } from './rich-text';
 import { db } from './db';
 import { sessionAccess, transaction } from './campaign-access';
 
 export async function saveCampaignUpdate(
   slug: string, session: string, input: { id?: string; title: string; body: string; mail: boolean; bodyIsHtml?: boolean },
 ) {
-  if (!input.title || input.title.length > 191 || !input.body || input.body.length > (input.bodyIsHtml ? 24000 : 6000)) return 'invalid';
-  const body = input.bodyIsHtml ? sanitizeUpdateHtml(input.body) : input.body;
-  if (input.bodyIsHtml) {
-    const text = sanitizeHtml(body, { allowedTags: [], allowedAttributes: {} }).replace(/&nbsp;/gi, ' ').trim();
-    if (!text || text.length > 6000 || body.length > 24000) return 'invalid';
-  }
+  if (!input.title || input.title.length > 191) return 'invalid';
+  const body = input.bodyIsHtml ? validateRichText(input.body, 6000) : input.body;
+  if (!body || (!input.bodyIsHtml && body.length > 6000)) return 'invalid';
   const contents = { title: input.title, body, bodyIsHtml: input.bodyIsHtml === true };
   return transaction(async tx => {
     const access = await sessionAccess(slug, session, tx, true);

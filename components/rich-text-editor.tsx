@@ -10,12 +10,11 @@ const extensions = [StarterKit.configure({
   codeBlock: false,
   horizontalRule: false,
   strike: false,
-  underline: false,
   heading: { levels: [3, 4] },
   link: { openOnClick: false, protocols: ['mailto'] },
 })];
 
-export function CampaignUpdateEditor({ initialHtml = '' }: { initialHtml?: string }) {
+export function RichTextEditor({ label, initialHtml = '' }: { label: string; initialHtml?: string }) {
   const labelId = useId();
   const field = useRef<HTMLInputElement>(null);
   const editor = useEditor({
@@ -52,13 +51,14 @@ export function CampaignUpdateEditor({ initialHtml = '' }: { initialHtml?: strin
   }
 
   return <div className="update-editor">
-    <strong id={labelId}>Uppdatering</strong>
+    <strong id={labelId}>{label}</strong>
     <input ref={field} type="hidden" name="body" defaultValue={initialHtml} />
     {editor && <div className="update-editor-tools" role="group" aria-label="Textformatering">
       <button type="button" aria-pressed={editor.isActive('heading', { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>Rubrik</button>
       <button type="button" aria-pressed={editor.isActive('heading', { level: 4 })} onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}>Underrubrik</button>
       <button type="button" aria-pressed={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}>Fetstil</button>
       <button type="button" aria-pressed={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}>Kursiv</button>
+      <button type="button" aria-pressed={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}><u>Understrykning</u></button>
       <button type="button" aria-pressed={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}>Punktlista</button>
       <button type="button" aria-pressed={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}>Numrerad lista</button>
       <button type="button" aria-pressed={editor.isActive('link')} onClick={editLink}>Länk</button>

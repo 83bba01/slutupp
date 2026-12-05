@@ -1,4 +1,4 @@
-import { sanitizeUpdateHtml } from '../../../lib/update-format';
+import { RichTextBody } from '../../../components/rich-text-body';
 import { CampaignTimeline } from '../../../components/campaign-timeline';
 import { CampaignMap } from '../../../components/campaign-map';
 import { contactCampaign } from '../../../lib/campaign-contact';
@@ -38,7 +38,7 @@ export default async function CampaignPage({ params, searchParams }: {
       history: { where: { field: 'title' }, select: { before: true, after: true, createdAt: true },
         orderBy: { createdAt: 'desc' }, take: 10 },
       milestones: { select: { threshold: true, reachedAt: true }, orderBy: { threshold: 'desc' } },
-      body: true, image: { select: { campaignId: true } }, status: true, confirmedSignatureCount: true },
+      body: true, bodyIsHtml: true, image: { select: { campaignId: true } }, status: true, confirmedSignatureCount: true },
   });
   if (!campaign || (campaign.status === 'draft' || campaign.status === 'archived')) notFound();
 
@@ -188,7 +188,7 @@ export default async function CampaignPage({ params, searchParams }: {
         {slug === 'parker-for-alla-test' && <figcaption>Tantolunden. Foto <a href="https://commons.wikimedia.org/wiki/File:Tantolunden_2026_1.jpg">Ascilto</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>}
       </figure>}
 
-      <p className="campaign-body">{campaign.body}</p>
+      <RichTextBody body={campaign.body} bodyIsHtml={campaign.bodyIsHtml} />
       {campaign.swishMessage && <section>
         <h2>Stöd kampanjen med Swish</h2>
         <a href={'/kampanj/' + slug + '/swish'} className="swish-mobile" aria-label="Öppna Swish">
@@ -227,9 +227,7 @@ export default async function CampaignPage({ params, searchParams }: {
       {updates.map(update => <article className="campaign-update" id={'uppdatering-' + update.id} key={update.id}>
         <time dateTime={update.createdAt.toISOString()}>{update.createdAt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })}</time>
         <h3>{update.title}</h3>
-        {update.bodyIsHtml
-          ? <div className="campaign-update-body" dangerouslySetInnerHTML={{ __html: sanitizeUpdateHtml(update.body) }} />
-          : <p className="campaign-body">{update.body}</p>}
+        <RichTextBody body={update.body} bodyIsHtml={update.bodyIsHtml} />
       </article>)}
     </section>}
     {campaign.locationAddress?.trim() && <CampaignMap address={campaign.locationAddress}

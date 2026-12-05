@@ -33,7 +33,7 @@ export async function adminLogout() {
 }
 
 export async function updateAdminCampaign(slug: string, settings: CampaignLinks & CampaignState & {
-  title: string; organizerName: string; recipient: string; body: string;
+  title: string; organizerName: string; recipient: string; body: string; bodyIsHtml?: boolean;
   locationAddress: string | null;
 }, categoryIds: number[]) {
   const access = await adminAccess();
@@ -54,8 +54,9 @@ export async function updateAdminCampaign(slug: string, settings: CampaignLinks 
     const categories = await tx.category.findMany({ where: { id: { in: categoryIds } }, select: { id: true, name: true } });
     if (!categories.length || categories.length !== categoryIds.length) return false;
 
-    for (const key of Object.keys(settings) as (keyof typeof settings)[]) {
-      if (campaign[key] !== settings[key]) await logChange(tx, found.id, access.email, key, campaign[key], settings[key]);
+    const { bodyIsHtml = false, ...fields } = settings;
+    for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
+      if (campaign[key] !== fields[key]) await logChange(tx, found.id, access.email, key, campaign[key], fields[key]);
     }
     const before = campaign.categories.map(item => item.category.name).sort().join(', ');
     const after = categories.map(item => item.name).sort().join(', ');
@@ -65,7 +66,7 @@ export async function updateAdminCampaign(slug: string, settings: CampaignLinks 
       await logChange(tx, found.id, access.email, 'categories', before, after);
     }
     await tx.campaign.update({ where: { id: found.id }, data: {
-      ...settings, ...campaignStatusUpdate(campaign.status, settings.status),
+      ...fields, bodyIsHtml, ...campaignStatusUpdate(campaign.status, settings.status),
     } });
     return true;
   });

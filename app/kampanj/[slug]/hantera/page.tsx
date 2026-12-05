@@ -1,5 +1,5 @@
-import { CampaignUpdateEditor } from '../../../../components/campaign-update-editor';
-import { updateEditorHtml } from '../../../../lib/update-format';
+import { RichTextEditor } from '../../../../components/rich-text-editor';
+import { richTextEditorHtml, validateRichText } from '../../../../lib/rich-text';
 import { saveCampaignUpdate } from '../../../../lib/campaign-updates';
 import { pdfRetentionMs } from '../../../../lib/signature-pdf-files';
 import { campaignLinkFields, readCampaignLinks } from '../../../../lib/campaign-fields';
@@ -65,13 +65,14 @@ export default async function ManagePage({ params, searchParams }: {
   async function save(form: FormData) {
     'use server';
     const data = Object.fromEntries(editableFields.map(field => [field, formValue(form, field) || null])) as EditFields;
+    const body = validateRichText(formValue(form, 'body'), 10000);
     const categoryIds = [...new Set(form.getAll('categories').map(Number))];
     if (!data.title || data.title.length > 191 || !data.organizerName || data.organizerName.length > 191 ||
-      !data.recipient || data.recipient.length > 191 || !data.body || data.body.length > 10000 ||
+      !data.recipient || data.recipient.length > 191 || !body ||
       (data.locationAddress?.length ?? 0) > 512 ||
       !categoryIds.length || !categoryIds.every(id => Number.isSafeInteger(id) && id > 0)) redirect(path + '?status=invalid');
     const campaignStatus = form.get('status');
-    const saved = await editCampaign(slug, await readSession(slug), data, categoryIds, {
+    const saved = await editCampaign(slug, await readSession(slug), { ...data, body, bodyIsHtml: true }, categoryIds, {
       status: campaignStatus === 'closed' || campaignStatus === 'draft' ? campaignStatus : 'published',
       visibility: form.get('visibility') === 'public' ? 'public' : 'hidden',
     });
@@ -178,7 +179,7 @@ export default async function ManagePage({ params, searchParams }: {
       where: { id: access.campaign.id },
       select: {
         ...Object.fromEntries([...editableFields, ...campaignLinkFields].map(field => [field, true])) as Record<typeof editableFields[number] | typeof campaignLinkFields[number], true>,
-        status: true, visibility: true, swishPhoneNumber: true, shortCode: true, image: { select: { campaignId: true } },
+        bodyIsHtml: true, status: true, visibility: true, swishPhoneNumber: true, shortCode: true, image: { select: { campaignId: true } },
         categories: { select: { categoryId: true } }, editors: { orderBy: { email: 'asc' } },
       },
     }),
@@ -224,14 +225,14 @@ export default async function ManagePage({ params, searchParams }: {
     <section id="kampanjinnehall">
       <h2>Kampanjinnehåll</h2>
       <form action={save}>
-        {(['title', 'body', 'organizerName', 'recipient'] satisfies (typeof editableFields[number])[]).map(field => <label key={field}>{labels[field]}
-          {field === 'body' ? <textarea name={field} defaultValue={campaign[field] ?? ''} maxLength={10000} rows={8} required />
-            : <input name={field} defaultValue={campaign[field] ?? ''} type="text"
-              required={['title', 'organizerName', 'recipient'].includes(field)} />}
+        <label>Rubrik<input name="title" defaultValue={campaign.title} required maxLength={191} /></label>
+        <RichTextEditor label="Kampanjtext" initialHtml={richTextEditorHtml(campaign.body, campaign.bodyIsHtml)} />
+        {(['organizerName', 'recipient'] as const).map(field => <label key={field}>{labels[field]}
+          <input name={field} defaultValue={campaign[field]} required maxLength={191} />
         </label>)}
         <CampaignAddress value={campaign.locationAddress ?? ''}
           check={process.env.GOOGLE_MAPS_API ? checkAddress : undefined} />
-        <fieldset><legend>Kategorier</legend>{categories.map(category => <label key={category.id}>
+        <fieldset className="campaign-category-options"><legend>Kategorier</legend>{categories.map(category => <label key={category.id}>
           <input type="checkbox" name="categories" value={category.id}
             defaultChecked={campaign.categories.some(link => link.categoryId === category.id)} /> {category.name}
         </label>)}</fieldset>
@@ -271,7 +272,7 @@ export default async function ManagePage({ params, searchParams }: {
         : 'Uppdateringen kunde inte sparas. Kontrollera fälten och kampanjens status.'}</p>}
       <form action={saveUpdate}>
         <label>Rubrik<input name="title" required maxLength={191} /></label>
-        <CampaignUpdateEditor key={updates[0]?.id ?? 'new'} />
+        <RichTextEditor label="Uppdatering" key={updates[0]?.id ?? 'new'} />
         <label><input type="checkbox" name="mail" value="yes" /> Mejla dem som har valt att få kampanjuppdateringar</label>
         <button>Publicera uppdatering</button>
       </form>
@@ -282,7 +283,7 @@ export default async function ManagePage({ params, searchParams }: {
         <form action={saveUpdate}>
           <input type="hidden" name="id" value={update.id} />
           <label>Rubrik<input name="title" required maxLength={191} defaultValue={update.title} /></label>
-          <CampaignUpdateEditor key={update.editedAt?.toISOString() ?? update.id} initialHtml={updateEditorHtml(update.body, update.bodyIsHtml)} />
+          <RichTextEditor label="Uppdatering" key={update.editedAt?.toISOString() ?? update.id} initialHtml={richTextEditorHtml(update.body, update.bodyIsHtml)} />
           <button>Spara redigering</button>
         </form>
       </details>)}

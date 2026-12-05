@@ -19,6 +19,7 @@ type CampaignInput = Partial<CampaignLinks> & {
   organizerName: string;
   recipient: string;
   body: string;
+  bodyIsHtml?: boolean;
   categoryIds: number[];
   locationAddress?: string;
   visibility?: 'hidden' | 'public';

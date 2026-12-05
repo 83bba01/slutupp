@@ -1,3 +1,5 @@
+import { RichTextEditor } from '../../../components/rich-text-editor';
+import { validateRichText } from '../../../lib/rich-text';
 import { validEmail } from '../../../lib/campaign-access';
 import { CampaignAddress } from '../../../components/campaign-map';
 import { campaignLinkFields, campaignLinkLabels, readCampaignLinks } from '../../../lib/campaign-fields';
@@ -22,7 +24,7 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
     const title = value('title');
     const organizerName = value('organizer');
     const recipient = value('recipient');
-    const body = value('body');
+    const body = validateRichText(value('body'), 10000);
     const email = value('email').toLowerCase();
     const locationAddress = value('locationAddress');
     const links = readCampaignLinks(form);
@@ -32,7 +34,7 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
     const editorEmails = [...new Set(value('editorEmails').toLowerCase().split(/[\s,]+/).filter(Boolean))].filter(editor => editor !== email);
     const categoryIds = [...new Set(form.getAll('categories').map(Number))];
     if (!title || title.length > 191 || !organizerName || organizerName.length > 191 ||
-      !recipient || recipient.length > 191 || !body || body.length > 10000 ||
+      !recipient || recipient.length > 191 || !body ||
       !validEmail(email) || editorEmails.length > 10 || !editorEmails.every(validEmail) ||
       locationAddress.length > 512 || !links || (swish && !swishPhoneNumber) ||
       !categoryIds.length || !categoryIds.every(id => Number.isSafeInteger(id) && id > 0)) {
@@ -42,7 +44,7 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
     if (image === null) redirect('/kampanj/skapa?status=image-invalid');
     try {
       await requestCampaignPublication({
-        title, organizerName, recipient, body, categoryIds, ...links, image, editorEmails,
+        title, organizerName, recipient, body, bodyIsHtml: true, categoryIds, ...links, image, editorEmails,
         initialStatus: form.get('status') === 'closed' ? 'closed' : 'published',
         visibility: form.get('visibility') === 'hidden' ? 'hidden' : 'public',
         locationAddress: locationAddress || undefined, swishPhoneNumber: swishPhoneNumber ?? undefined,
@@ -63,14 +65,14 @@ export default async function CreateCampaign({ searchParams }: { searchParams: P
       <section>
       <h2>Om kampanjen</h2>
       <label>Rubrik<input name="title" maxLength={191} required /></label>
-      <label>Kampanjtext<textarea name="body" rows={8} maxLength={10000} required /></label>
+      <RichTextEditor label="Kampanjtext" />
       <div className="form-columns">
         <label>Vem står bakom kampanjen?<input name="organizer" maxLength={191} required /></label>
         <label>Vem riktar sig kampanjen till?<input name="recipient" maxLength={191} required /></label>
       </div>
       <CampaignAddress value="" />
       <label>Kampanjbild (frivilligt)<input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-      <fieldset><legend>Kategorier</legend>
+      <fieldset className="campaign-category-options"><legend>Kategorier</legend>
         {categories.map(category => <label key={category.id}><input type="checkbox" name="categories" value={category.id} /> {category.name}</label>)}
       </fieldset>
       </section>

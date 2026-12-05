@@ -1,3 +1,4 @@
+import { RichTextBody } from '../../../components/rich-text-body';
 import { campaignLinkFields, campaignLinkLabels } from '../../../lib/campaign-fields';
 import { cookies } from 'next/headers';
 import { createHash } from 'node:crypto';
@@ -25,6 +26,7 @@ export default async function ApproveCampaign({ searchParams }: {
           organizerName: true,
           recipient: true,
           body: true,
+          bodyIsHtml: true,
           locationAddress: true,
           visibility: true, editors: { select: { email: true } }, closedAt: true, swishPhoneNumber: true, image: { select: { campaignId: true } },
           facebookPageUrl: true, facebookGroupUrl: true, instagramUrl: true, whatsappGroupUrl: true,
@@ -78,7 +80,7 @@ export default async function ApproveCampaign({ searchParams }: {
           <dt>Synlighet</dt><dd>{campaign.visibility === 'public' ? 'Publik' : 'Endast med länk'}</dd>
         </dl>
         <h3>Kampanjtext</h3>
-        <p className="campaign-body">{campaign.body}</p>
+        <RichTextBody body={campaign.body} bodyIsHtml={campaign.bodyIsHtml} />
       </article>
       <form action={approve}><button type="submit">Godkänn och publicera</button></form>
     </> : <p>Länken är ogiltig, har gått ut eller har redan använts. <a href="/kampanj/skapa">Skapa en ny kampanj</a>.</p>}

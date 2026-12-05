@@ -81,9 +81,14 @@ export async function POST(request: Request) {
     if (published.status !== 'closed' || !published.closedAt || published.websiteUrl !== websiteUrl) {
       throw new Error('Campaign creation must preserve the initial status and links');
     }
-    if (!await editCampaign(campaign.slug, publicationSession, { title, organizerName, recipient, body, locationAddress },
+    const formattedBody = '<p><u>Kampanjtext</u></p>';
+    if (!await editCampaign(campaign.slug, publicationSession, { title, organizerName, recipient, body: formattedBody, bodyIsHtml: true, locationAddress },
         categoryIds, { status: 'published', visibility: 'hidden' })) {
       throw new Error('Campaign owner could not reopen the campaign');
+    }
+    const revisedCampaign = await db().campaign.findUniqueOrThrow({ where: { id: campaign.id } });
+    if (!revisedCampaign.bodyIsHtml || revisedCampaign.body !== formattedBody) {
+      throw new Error('Campaign editing must save rich text and its format');
     }
     await confirmCampaignPublication(publicationToken, async () => {
       throw new Error('Reused publication link must not create another session');
@@ -183,12 +188,12 @@ export async function POST(request: Request) {
       throw new Error('Campaign update limit or initial mail queue failed');
     }
     const update = await db().campaignUpdate.findFirstOrThrow({ where: { campaignId: campaign.id } });
-    if (await saveCampaignUpdate(campaign.slug, publicationSession, { id: update.id, title: 'Edited', body: '<h3>Edited</h3><p><strong>Edited text</strong></p><img alt="Excluded">', bodyIsHtml: true, mail: false }) !== 'saved' ||
+    if (await saveCampaignUpdate(campaign.slug, publicationSession, { id: update.id, title: 'Edited', body: '<h3>Edited</h3><p><strong><u>Edited text</u></strong></p><img alt="Excluded">', bodyIsHtml: true, mail: false }) !== 'saved' ||
         await db().campaignUpdate.count({ where: { campaignId: campaign.id, mailRequested: true } }) !== 1) {
       throw new Error('Editing must preserve the original mail queue');
     }
     const formattedUpdate = await db().campaignUpdate.findUniqueOrThrow({ where: { id: update.id } });
-    if (!formattedUpdate.bodyIsHtml || formattedUpdate.body !== '<h3>Edited</h3><p><strong>Edited text</strong></p>') {
+    if (!formattedUpdate.bodyIsHtml || formattedUpdate.body !== '<h3>Edited</h3><p><strong><u>Edited text</u></strong></p>') {
       throw new Error('Campaign update formatting must preserve supported markup and discard unsupported tags');
     }
 
