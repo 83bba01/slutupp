@@ -346,7 +346,13 @@ details[open] > summary { margin-bottom: .65rem; }
   #skriv-under {
     position: sticky;
     top: min(1rem, calc(100dvh - var(--signing-form-height, 0px) - 1rem));
+    font-size: .94rem; line-height: 1.35;
   }
+  #skriv-under h2 { margin-block-end: .55rem; }
+  #skriv-under > p { margin-block: 0 .65rem; }
+  #skriv-under form { gap: .55rem; }
+  #skriv-under :is(input:not([type="radio"]), select, textarea) { padding: .45rem .55rem; }
+  #skriv-under textarea { height: 4.5rem; resize: vertical; }
 }
 @media screen and (max-width: 51.999rem) {
   .campaign-sharing .share-print { padding: 0; }
