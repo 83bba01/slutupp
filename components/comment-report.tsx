@@ -9,7 +9,7 @@ type ReportResult = 'sent' | 'invalid' | 'captcha' | 'unavailable';
 export function CommentReport({ id, siteKey, action, report, campaign = false, buttonText }: {
   campaign?: boolean; buttonText?: string; id: string; siteKey: string; action: string; report: (id: string, reason: string, token: string) => Promise<ReportResult>;
 }) {
-  const label = buttonText ?? (campaign ? 'Rapportera kampanj' : 'Rapportera kommentar');
+  const label = buttonText ?? (campaign ? 'Granska kampanjen' : 'Granska kommentar');
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,14 +37,14 @@ export function CommentReport({ id, siteKey, action, report, campaign = false, b
   return <div className={campaign ? buttonText ? 'campaign-report campaign-report-bottom' : 'campaign-report' : undefined}>
     {result === 'sent' ? <p role="status">Tack. Din rapport har skickats till granskning.</p>
       : <button type="button" className={campaign ? 'campaign-report-button' : 'comment-report-button'}
-        aria-label={open ? 'Stäng rapportformuläret' : label}
+        aria-label={open ? 'Stäng granskningsformuläret' : label}
         title={label} aria-expanded={open} aria-controls={'report-' + id}
         onClick={() => setOpen(!open)}>
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor"
           strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 21V4m0 1c5-4 9 2 14-1v10c-5 3-9-3-14 1" />
         </svg>
-        {buttonText && (open ? 'Stäng rapportformuläret' : buttonText)}
+        {buttonText && (open ? 'Stäng granskningsformuläret' : buttonText)}
       </button>}
     {open && <div id={'report-' + id}>
       {siteKey ? <>
@@ -52,14 +52,11 @@ export function CommentReport({ id, siteKey, action, report, campaign = false, b
           onReady={() => (window as Window & { grecaptcha?: Captcha }).grecaptcha?.ready(() => setReady(true))}
           onError={() => setResult('unavailable')} />
         <form onSubmit={submit}>
-          <label>{campaign ? "Varför bör kampanjen granskas?" : "Varför är kommentaren olämplig?"}
+          <label>{campaign ? "Varför bör kampanjen granskas?" : "Varför tycker du kommentaren ska granskas?"}
             <textarea autoFocus value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} rows={3} required />
           </label>
           <button type="submit" disabled={!ready || busy}>{busy ? 'Skickar…' : 'Skicka rapport'}</button>
         </form>
-        <footer className="recaptcha-notice">
-          Den här webbplatsen skyddas av reCAPTCHA. Googles <a href="https://policies.google.com/privacy">integritetspolicy</a> och <a href="https://policies.google.com/terms">användarvillkor</a> gäller.
-        </footer>
       </> : <p role="status">Rapportering är tillfälligt otillgänglig.</p>}
       {result && result !== 'sent' && <p role="status">{result === 'captcha' ? 'Säkerhetskontrollen misslyckades. Försök igen.'
         : result === 'invalid' ? 'Kontrollera din motivering och försök igen.' : 'Rapporten kunde inte skickas just nu.'}</p>}

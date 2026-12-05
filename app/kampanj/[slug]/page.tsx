@@ -320,7 +320,7 @@ export default async function CampaignPage({ params, searchParams }: {
     </div>
     <div className="campaign-report-footer">
       <CommentReport campaign id={'kampanj-botten-' + campaign.id} siteKey={siteKey} action={campaignReportAction}
-        report={reportCampaign} buttonText="Rapportera ett problem med kampanjen" />
+        report={reportCampaign} buttonText="Granska kampanjen" />
     </div>
   </main>;
 }
