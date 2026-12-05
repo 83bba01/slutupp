@@ -35,6 +35,7 @@ export default async function CampaignPage({ params, searchParams }: {
     select: { id: true, shortCode: true, title: true, facebookPageUrl: true, facebookGroupUrl: true, instagramUrl: true,
       whatsappGroupUrl: true, telegramGroupUrl: true, signalGroupUrl: true, websiteUrl: true,
       organizerName: true, recipient: true, locationAddress: true, swishMessage: true,
+      categories: { orderBy: { category: { name: 'asc' } }, select: { category: { select: { name: true, slug: true } } } },
       history: { where: { field: 'title' }, select: { before: true, after: true, createdAt: true },
         orderBy: { createdAt: 'desc' }, take: 10 },
       milestones: { select: { threshold: true, reachedAt: true }, orderBy: { threshold: 'desc' } },
@@ -138,19 +139,46 @@ export default async function CampaignPage({ params, searchParams }: {
 
   const siteKey = process.env.RECAPTCHA_SECRET_KEY ? process.env.RECAPTCHA_SITE_KEY ?? '' : '';
 
+  function renderRecentSignatures(headingId: string, className?: string) {
+    if (!recent.length) return null;
+    return <section className={className} aria-labelledby={headingId}>
+      <h2 id={headingId}>Senaste underskrifterna</h2>
+      <ul className="recent-signatures" tabIndex={0} aria-labelledby={headingId}>
+        {recent.map(signature => <li key={signature.id}>
+          <strong>{signature.firstName} {Array.from(signature.lastName.trim())[0]?.toLocaleUpperCase('sv-SE')}.</strong>
+          <time dateTime={signature.createdAt.toISOString()}>{elapsedTime(signature.createdAt, now)}</time>
+        </li>)}
+      </ul>
+    </section>;
+  }
+
   return <main className="campaign-page">
     <nav className="campaign-page-navigation" aria-label="Kampanjnavigering">
       <Link href="/kampanjer">Alla kampanjer</Link>
       <Link href={campaignPath + '/hantera'}>Hantera kampanj</Link>
     </nav>
     <div className="campaign-overview">
+    <div className="campaign-content">
     <article className="campaign-intro">
       {slug === 'parker-for-alla-test' && <p className="campaign-demo">Testkampanj · Syntetiska underskrifter och kommentarer</p>}
       <div className="campaign-title-row">
         <h1>{campaign.title}</h1>
         <CommentReport campaign id={'kampanj-' + campaign.id} siteKey={siteKey} action={campaignReportAction} report={reportCampaign} />
       </div>
+      {campaign.image && <figure className="campaign-figure">
+        <img className="campaign-cover" src={'/kampanj/' + slug + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
+        {slug === 'parker-for-alla-test' && <figcaption>Tantolunden. Foto <a href="https://commons.wikimedia.org/wiki/File:Tantolunden_2026_1.jpg">Ascilto</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>}
+      </figure>}
+      {campaign.categories.length > 0 && <ul className="campaign-category-links" aria-label="Kategorier">
+        {campaign.categories.map(({ category }) => <li key={category.slug}>
+          <Link href={'/kampanjer/' + encodeURIComponent(category.slug)}>{category.name}</Link>
+        </li>)}
+      </ul>}
       <dl className="campaign-meta">
+        <div>
+          <dt>Riktar sig till</dt>
+          <dd><strong>{campaign.recipient}</strong></dd>
+        </div>
         <div>
           <dt>Skapad av</dt>
           <dd><strong>{campaign.organizerName}</strong>
@@ -178,16 +206,9 @@ export default async function CampaignPage({ params, searchParams }: {
           </details>
           </dd>
         </div>
-        <div>
-          <dt>Riktar sig till</dt>
-          <dd><strong>{campaign.recipient}</strong></dd>
-        </div>
       </dl>
-      {campaign.image && <figure className="campaign-figure">
-        <img className="campaign-cover" src={'/kampanj/' + slug + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
-        {slug === 'parker-for-alla-test' && <figcaption>Tantolunden. Foto <a href="https://commons.wikimedia.org/wiki/File:Tantolunden_2026_1.jpg">Ascilto</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>}
-      </figure>}
 
+      <h2>Varför är det här viktigt?</h2>
       <RichTextBody body={campaign.body} bodyIsHtml={campaign.bodyIsHtml} />
       {campaign.swishMessage && <section>
         <h2>Stöd kampanjen med Swish</h2>
@@ -204,24 +225,6 @@ export default async function CampaignPage({ params, searchParams }: {
         <ul>{campaign.history.map((change, index) => <li key={index}>{change.before} → {change.after}</li>)}</ul>
       </details>}
     </article>
-    <aside className="campaign-signing-column" aria-label="Stöd kampanjen">
-      <section className="campaign-goal">
-        <h2>Underskrifter och mål</h2>
-        <p><strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> bekräftade underskrifter</p>
-        {goal && <><p>Mål: <strong>{goal.threshold.toLocaleString('sv-SE')}</strong> underskrifter</p>
-          <progress aria-label="Framsteg mot målet" value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />
-          {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
-        </>}
-      </section>
-    {recent.length > 0 && <section>
-      <h2 id="recent-signatures-title">Senaste underskrifterna</h2>
-      <ul className="recent-signatures" tabIndex={0} aria-labelledby="recent-signatures-title">{recent.map(signature => <li key={signature.id}>
-        <strong>{signature.firstName} {Array.from(signature.lastName.trim())[0]?.toLocaleUpperCase('sv-SE')}.
-        </strong><time dateTime={signature.createdAt.toISOString()}>{elapsedTime(signature.createdAt, now)}</time>
-      </li>)}</ul>
-    </section>}
-    </aside>
-    </div>
     {updates.length > 0 && <section id="uppdateringar">
       <h2>Kampanjuppdateringar</h2>
       {updates.map(update => <article className="campaign-update" id={'uppdatering-' + update.id} key={update.id}>
@@ -232,6 +235,7 @@ export default async function CampaignPage({ params, searchParams }: {
     </section>}
     {campaign.locationAddress?.trim() && <CampaignMap address={campaign.locationAddress}
       imagePath={process.env.GOOGLE_MAPS_API ? campaignPath + '/karta' : undefined} />}
+    {renderRecentSignatures('recent-signatures-title')}
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
     {(comments.length > 0 || commentPage > 1) && <section id="kommentarer">
       <h2 id="recent-comments-title">{commentPage > 1 ? 'Äldre kommentarer' : 'Senaste kommentarerna'}</h2>
@@ -247,6 +251,8 @@ export default async function CampaignPage({ params, searchParams }: {
       {commentPage > 1 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage - 1) + '#kommentarer'}>Nyare kommentarer</Link></p>}
       {comments.length > 12 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage + 1) + '#kommentarer'}>Äldre kommentarer</Link></p>}
     </section>}
+    <CampaignTimeline milestones={campaign.milestones} now={now} />
+    </div>
     {campaign.status === 'published' && <nav className="mobile-sign-bar" aria-label="Skriv under kampanjen">
       <div className="mobile-sign-count">
         <strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> underskrifter
@@ -256,7 +262,16 @@ export default async function CampaignPage({ params, searchParams }: {
       {goal && <progress className="mobile-sign-progress" aria-label="Framsteg mot målet"
         value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />}
     </nav>}
-    <CampaignTimeline milestones={campaign.milestones} now={now} />
+    <aside className="campaign-signing-column" aria-label="Stöd kampanjen">
+      <section className="campaign-goal">
+        <h2>Underskrifter och mål</h2>
+        <p><strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> bekräftade underskrifter</p>
+        {goal && <><p>Mål: <strong>{goal.threshold.toLocaleString('sv-SE')}</strong> underskrifter</p>
+          <progress aria-label="Framsteg mot målet" value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />
+          {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
+        </>}
+      </section>
+    {renderRecentSignatures('signing-recap-title', 'campaign-signing-recap')}
     {campaign.status === 'published' && <section id="skriv-under" aria-labelledby="sign-campaign-heading" data-sign-status={status && messages[status] ? status : undefined}>
       <h2 id="sign-campaign-heading">Skriv under</h2>
       <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
@@ -281,5 +296,7 @@ export default async function CampaignPage({ params, searchParams }: {
         <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>
       </form>
     </section>}
+    </aside>
+    </div>
   </main>;
 }

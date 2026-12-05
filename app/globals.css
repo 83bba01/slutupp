@@ -31,7 +31,9 @@ fieldset label { font-weight: 400; }
 .print-campaign-title { display: none; }
 .campaign-cover { display: block; width: 100%; max-height: 32rem; object-fit: contain; margin-bottom: 1rem; }
 @media print {
-  main:has(.campaign-sharing) > :not(.campaign-sharing), .share-actions, .share-link button, .share-qr a { display: none; }
+  main:not(.campaign-page):has(.campaign-sharing) > :not(.campaign-sharing),
+  .campaign-page > :not(.campaign-overview), .campaign-overview > :not(.campaign-content),
+  .campaign-content > :not(.campaign-sharing), .share-actions, .share-link button, .share-qr a { display: none; }
   .print-campaign-title { display: block; }
   .campaign-sharing { color: black; box-shadow: none; }
 }
