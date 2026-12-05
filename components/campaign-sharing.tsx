@@ -51,9 +51,11 @@ export function CampaignSharing({ url, qr, title, flyerPath }: { url: string; qr
       </button>}
     </div>
     <div className="share-qr">
-      <img src={qr} width={100} height={100} alt="QR-kod till kampanjen" />
+      <a className="share-qr-image" href={qr} download="slutupp-kampanj-qr.png" aria-label="Ladda hem QR-koden">
+        <img src={qr} width={100} height={100} alt="" />
+      </a>
       <a className="share-qr-download" href={qr} download="slutupp-kampanj-qr.png">
-        Ladda hem QR-kod med länk till kampanjen och lägg till ditt egna material
+        Ladda hem QR-kod med länk till kampanjen och lägg till i ditt egna material
       </a>
       {flyerPath && <a className="share-flyer" href={flyerPath} target="_blank" rel="noopener">
         <ShareIcon name="flyer" /> Skriv ut flyers

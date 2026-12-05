@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 
-const progressDuration = 3500;
+const progressDuration = 1750;
 
 export function CampaignPageShell({ signatures, children }: { signatures: number; children: ReactNode }) {
   const pageRef = useRef<HTMLElement>(null);

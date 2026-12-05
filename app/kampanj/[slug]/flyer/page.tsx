@@ -40,11 +40,13 @@ export default async function CampaignFlyerPage({ params, searchParams }: {
     <style>{copies === 2 ? '@page { size: A4 landscape; margin: 12mm; }' : '@page { size: A4 portrait; margin: 12mm; }'}</style>
     <div className={styles.toolbar}>
       <a href={campaignPath}>Till namninsamlingen</a>
-      <nav className={styles.formats} aria-label="Utskriftsformat">
-        <a href="?antal=1" aria-current={copies === 1 ? 'true' : undefined}>En flyer · stående A4</a>
-        <a href="?antal=2" aria-current={copies === 2 ? 'true' : undefined}>Två flyers · liggande A4</a>
-      </nav>
-      <PrintFlyerButton />
+      <div className={styles.printControls}>
+        <nav className={styles.formats} aria-label="Utskriftsformat">
+          <a href="?antal=1" aria-current={copies === 1 ? 'true' : undefined}>En flyer · stående A4</a>
+          <a href="?antal=2" aria-current={copies === 2 ? 'true' : undefined}>Två flyers · liggande A4</a>
+        </nav>
+        <PrintFlyerButton />
+      </div>
     </div>
     <div className={styles.sheet}>
       {Array.from({ length: copies }, (_, index) => <article className={styles.flyer} key={index}>
@@ -54,7 +56,12 @@ export default async function CampaignFlyerPage({ params, searchParams }: {
         </header>
         <div className={campaign.image ? styles.media : styles.qrOnly}>
           {campaign.image && <img className={styles.cover} src={campaignPath + '/bild'} alt="" />}
-          <img className={styles.qr} src={qr} width={112} height={112} alt="QR-kod till namninsamlingen" />
+          <div className={styles.scan}>
+            <a href={qr} download="slutupp-kampanj-qr.png" aria-label="Ladda hem QR-koden">
+              <img className={styles.qr} src={qr} width={112} height={112} alt="" />
+            </a>
+            <p>{campaign.status === 'published' ? 'Scanna med mobilen för att läsa mer och skriva under' : 'Scanna med mobilen för att läsa mer'}</p>
+          </div>
         </div>
         <dl className={styles.meta}>
           <div><dt>Kampanj av</dt><dd>{campaign.organizerName}</dd></div>
@@ -62,8 +69,8 @@ export default async function CampaignFlyerPage({ params, searchParams }: {
         </dl>
         {excerpt && <p className={styles.excerpt}>{excerpt}</p>}
         <footer className={styles.invitation}>
-          <strong>{campaign.status === 'published' ? 'Skanna för att skriva under' : 'Skanna för att läsa om namninsamlingen'}</strong>
           <a href={url.toString()}>{url.host + url.pathname}</a>
+          <p>Skapa en kampanj med namninsamling och stöd för donationer gratis på <a href="https://www.slutupp.se">www.slutupp.se</a></p>
         </footer>
       </article>)}
     </div>

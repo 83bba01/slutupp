@@ -1,5 +1,6 @@
 .page { max-width: 186mm; margin: 1.5rem auto; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.toolbar { display: grid; gap: .75rem; margin-bottom: 1rem; }
+.printControls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .formats { display: flex; flex-wrap: wrap; gap: .45rem; }
 .formats a { padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .45rem; text-decoration: none; }
 .formats a[aria-current] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
@@ -16,12 +17,17 @@
 .media { position: relative; }
 .cover { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
 .qr { display: block; width: clamp(18mm, 19vw, 30mm); height: auto; background: #fff; padding: 1mm; }
-.media .qr { position: absolute; inset: auto 3mm 3mm auto; }
+.scan {
+  display: grid; justify-items: center; gap: .5mm; width: clamp(24mm, 27vw, 36mm);
+  padding: 1mm; color: #17241d; background: #fff; text-align: center; font-size: .75rem; line-height: 1.2;
+}
+.media .scan { position: absolute; inset: auto 3mm 3mm auto; }
 .qrOnly { justify-self: start; }
 .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2mm; }
 .meta dt { color: #395347; }
 .meta dd { font-weight: 650; }
-.invitation { display: grid; gap: 1mm; padding-top: 2mm; }
+.invitation { display: grid; gap: 2mm; padding-top: 2mm; }
+.invitation p { font-size: .8rem; font-weight: 650; }
 .invitation a { color: #17241d; text-decoration: none; }
 .page[data-copies="2"] { max-width: 273mm; }
 @media (min-width: 40rem), print {
@@ -39,4 +45,5 @@
   .page[data-copies="2"] .title { font-size: 17pt; }
   .page[data-copies="2"] .cover { height: 48mm; }
   .page[data-copies="2"] .qr { width: 22mm; }
+  .page[data-copies="2"] .scan { width: 27mm; font-size: 7pt; }
 }

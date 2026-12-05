@@ -9,7 +9,7 @@ import { RecentSignatures } from '../../../components/recent-signatures';
 import { ShareIcon } from '../../../components/share-icon';
 import { CampaignSharing } from '../../../components/campaign-sharing';
 import { CommentReport } from '../../../components/comment-report';
-import { campaignReportAction, createCampaignReport, createCommentReport, reportAction, verifyReportCaptcha } from '../../../lib/comment-reports';
+import { campaignReportAction, createCampaignReport, createCommentReport, parseReport, reportAction, verifyReportCaptcha } from '../../../lib/comment-reports';
 import { elapsedTime } from '../../../lib/relative-time';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -45,7 +45,7 @@ export default async function CampaignPage({ params, searchParams }: {
       history: { where: { field: 'title' }, select: { before: true, after: true, createdAt: true },
         orderBy: { createdAt: 'desc' }, take: 10 },
       milestones: { select: { threshold: true, reachedAt: true }, orderBy: { threshold: 'desc' } },
-      body: true, bodyIsHtml: true, image: { select: { campaignId: true } }, profileImage: { select: { campaignId: true } }, status: true, confirmedSignatureCount: true },
+      body: true, bodyIsHtml: true, image: { select: { campaignId: true } }, profileImage: { select: { campaignId: true } }, status: true, confirmedSignatureCount: true, publicCommentCount: true },
   });
   if (!campaign || (campaign.status === 'draft' || campaign.status === 'archived')) notFound();
 
@@ -85,22 +85,23 @@ export default async function CampaignPage({ params, searchParams }: {
   const shareUrl = new URL('/s/' + campaign.shortCode, process.env.APP_URL ?? 'https://tstv2.slutupp.se').toString();
   const shareQr = await QRCode.toDataURL(shareUrl, { width: 320, margin: 3 });
 
-  async function report(id: string, reason: string, token: string) {
+  async function report(id: string, form: FormData) {
     'use server';
-    if (typeof id !== 'string' || typeof reason !== 'string' || typeof token !== 'string' ||
-      id.length > 30 || !reason.trim() || reason.length > 1000) return 'invalid' as const;
-    if (!await verifyReportCaptcha(token)) return 'captcha' as const;
+    const input = parseReport(form);
+    if (!input || typeof id !== 'string' || id.length > 30) return 'invalid' as const;
+    if (!await verifyReportCaptcha(input.token)) return 'captcha' as const;
     try {
-      return await createCommentReport(slug, id, reason.trim()) ? 'sent' as const : 'unavailable' as const;
+      return await createCommentReport(slug, id, input.details) ? 'sent' as const : 'unavailable' as const;
     } catch { return 'unavailable' as const; }
   }
 
-  async function reportCampaign(_id: string, reason: string, token: string) {
+  async function reportCampaign(_id: string, form: FormData) {
     'use server';
-    if (typeof reason !== 'string' || typeof token !== 'string' || !reason.trim() || reason.length > 1000) return 'invalid' as const;
-    if (!await verifyReportCaptcha(token, campaignReportAction)) return 'captcha' as const;
+    const input = parseReport(form);
+    if (!input) return 'invalid' as const;
+    if (!await verifyReportCaptcha(input.token, campaignReportAction)) return 'captcha' as const;
     try {
-      return await createCampaignReport(slug, reason.trim()) ? 'sent' as const : 'unavailable' as const;
+      return await createCampaignReport(slug, input.details) ? 'sent' as const : 'unavailable' as const;
     } catch { return 'unavailable' as const; }
   }
 
@@ -175,7 +176,7 @@ export default async function CampaignPage({ params, searchParams }: {
       </figure>}
       <div className="campaign-meta">
         {campaign.recipient && <dl className="campaign-recipient">
-          <dt>Till</dt>
+          <dt>Till:</dt>
           <dd><strong>{campaign.recipient}</strong></dd>
         </dl>}
         <div className="campaign-owner">
@@ -227,7 +228,7 @@ export default async function CampaignPage({ params, searchParams }: {
       imagePath={process.env.GOOGLE_MAPS_API ? campaignPath + '/karta' : undefined} />}
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} flyerPath={campaignPath + '/flyer'} />
     {(comments.length > 0 || commentPage > 1) && <section id="kommentarer">
-      <h2 id="recent-comments-title">Kommentarer</h2>
+      <h2 id="recent-comments-title">Kommentarer ({campaign.publicCommentCount.toLocaleString('sv-SE')})</h2>
       <ul className="recent-comments" tabIndex={0} aria-labelledby="recent-comments-title">
       {comments.slice(0, commentsPerPage).map(comment => <li key={comment.id}><article className="campaign-comment">
         <span className="campaign-comment-quote" aria-hidden="true">“</span>

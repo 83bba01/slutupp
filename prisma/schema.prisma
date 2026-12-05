@@ -48,6 +48,7 @@ model Campaign {
   status                  CampaignStatus      @default(draft)
   visibility              CampaignVisibility  @default(public)
   confirmedSignatureCount Int                 @default(0) @db.UnsignedInt
+  publicCommentCount       Int                 @default(0) @db.UnsignedInt
   locationAddress         String?             @db.VarChar(512)
   locationPlaceId         String?             @db.VarChar(255)
   locationLatitude        Float?
@@ -235,6 +236,8 @@ model CommentReport {
   signatureId String    @db.VarChar(30)
   signature   Signature @relation(fields: [signatureId], references: [id], onDelete: Cascade)
   reason      String    @db.Text
+  reporterName  String?   @db.VarChar(100)
+  reporterEmail String?   @db.VarChar(254)
   status      String    @default("pending") @db.VarChar(16)
   createdAt   DateTime  @default(now())
   reviewedAt  DateTime?
@@ -283,6 +286,8 @@ model CampaignReport {
   campaignId String    @db.VarChar(30)
   campaign   Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   reason     String    @db.Text
+  reporterName  String?   @db.VarChar(100)
+  reporterEmail String?   @db.VarChar(254)
   createdAt  DateTime  @default(now())
   reviewedAt DateTime?
 

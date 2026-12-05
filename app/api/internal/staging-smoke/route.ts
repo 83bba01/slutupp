@@ -208,7 +208,7 @@ async function runSmoke(request: Request) {
     if (!token || confirmationLink?.pathname !== '/bekrafta') throw new Error('Missing confirmation link');
 
     const before = await db().campaign.findUniqueOrThrow({ where: { id: campaign.id } });
-    if (before.confirmedSignatureCount !== 0) throw new Error('Pending signature was counted');
+    if (before.confirmedSignatureCount !== 0 || before.publicCommentCount !== 0) throw new Error('Pending signature was counted');
 
     const results = await Promise.all([confirmSignature(token), confirmSignature(token)]);
     const repeated = await confirmSignature(token);
@@ -217,7 +217,7 @@ async function runSmoke(request: Request) {
       where: { campaignId_email: { campaignId: campaign.id, email: fields.email } },
     });
     if (!results.includes('confirmed') || !results.includes('already-confirmed') ||
-      repeated !== 'already-confirmed' || after.confirmedSignatureCount !== 1 ||
+      repeated !== 'already-confirmed' || after.confirmedSignatureCount !== 1 || after.publicCommentCount !== 1 ||
       signature.status !== 'confirmed' || signature.comment !== fields.comment ||
       signature.postalCode !== fields.postalCode || signature.countryCode !== fields.countryCode) {
       throw new Error('Signature verification failed');
@@ -297,21 +297,26 @@ async function runSmoke(request: Request) {
       throw new Error('The mailing worker must provide a working unsubscribe token');
     }
 
-    if (!await createCampaignReport(campaign.slug, 'Campaign review test') ||
-        !await createCampaignReport(campaign.slug, 'Campaign review test') ||
-        await db().campaignReport.count({ where: { campaignId: campaign.id } }) !== 1) {
+    const reporter = { reporterName: 'Test Reporter', reporterEmail: 'reporter@example.invalid' };
+    const campaignReport = { ...reporter, reason: 'Campaign review test' };
+    if (!await createCampaignReport(campaign.slug, campaignReport) ||
+        !await createCampaignReport(campaign.slug, campaignReport) ||
+        await db().campaignReport.count({ where: { campaignId: campaign.id, ...reporter } }) !== 1) {
       throw new Error('Campaign reporting or duplicate protection failed');
     }
 
-    const reason = 'Test report';
+    const commentReport = { ...reporter, reason: 'Test report' };
     if (!signature.commentVisible ||
-        !await createCommentReport(campaign.slug, signature.id, reason) ||
-        !await createCommentReport(campaign.slug, signature.id, reason) ||
-        await db().commentReport.count({ where: { signatureId: signature.id } }) !== 1) {
+        !await createCommentReport(campaign.slug, signature.id, commentReport) ||
+        !await createCommentReport(campaign.slug, signature.id, commentReport) ||
+        await db().commentReport.count({ where: { signatureId: signature.id, ...reporter } }) !== 1) {
       throw new Error('Public comment report or duplicate protection failed');
     }
-    await db().signature.update({ where: { id: signature.id }, data: { commentVisible: false } });
-    if (await createCommentReport(campaign.slug, signature.id, 'Hidden comment')) {
+    await db().$transaction(async tx => {
+      await tx.campaign.update({ where: { id: campaign.id }, data: { publicCommentCount: { decrement: 1 } } });
+      await tx.signature.update({ where: { id: signature.id }, data: { commentVisible: false } });
+    });
+    if (await createCommentReport(campaign.slug, signature.id, { ...reporter, reason: 'Hidden comment' })) {
       throw new Error('A hidden comment accepted a report');
     }
 

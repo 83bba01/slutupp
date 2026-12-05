@@ -188,8 +188,9 @@ details[open] > summary { margin-bottom: .65rem; }
   margin: 0 0 1.4rem; text-align: start;
 }
 .campaign-recipient, .campaign-recipient dd { margin: 0; overflow-wrap: anywhere; }
-.campaign-recipient dt { color: var(--muted); font-size: 1.1rem; font-weight: 650; }
-.campaign-recipient dd { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.2; }
+.campaign-recipient { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.25; }
+.campaign-recipient :is(dt, dd) { display: inline; }
+.campaign-recipient dt { margin-inline-end: .25em; font-weight: 650; }
 .campaign-owner {
   position: relative; display: flex; align-items: flex-start; gap: .5rem; min-width: 0;
 }
@@ -379,15 +380,16 @@ body:has(.campaign-contact-panel[open]) { overflow: hidden; }
 .campaign-avatar-placeholder svg { width: 22px; height: 22px; }
 .sign-campaign-button, .campaign-sign-bar .site-cta { display: inline-flex; gap: .5rem; align-items: center; }
 .campaign-goal-heading { margin-block-end: .65rem; font-size: 1rem; text-align: center; }
-.campaign-goal-heading strong { font-size: clamp(1.7rem, 3vw, 2.45rem); }
+.campaign-goal-heading strong { display: block; font-size: clamp(1.7rem, 3vw, 2.45rem); }
 .campaign-goal-heading b { font-size: clamp(1.25rem, 2vw, 1.65rem); }
 .sidebar-signatures { margin: .8rem 0 0; padding: 0; background: transparent; }
 .sidebar-signatures h3 { margin: 0 0 .4rem; font-size: 1rem; }
 .recent-signatures {
   display: flex; min-width: 0; gap: .55rem;
   overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline proximity;
-  margin: 0; padding: .2rem .15rem .4rem; list-style: none; scrollbar-width: thin;
+  margin: 0; padding: .2rem .15rem .4rem; list-style: none; scrollbar-width: none;
 }
+.recent-signatures::-webkit-scrollbar { display: none; }
 .recent-signatures li {
   flex: 0 0 7.5rem; scroll-snap-align: start;
   display: grid; align-content: start; gap: .1rem; min-width: 0;
@@ -398,17 +400,10 @@ body:has(.campaign-contact-panel[open]) { overflow: hidden; }
 }
 .recent-signatures-header { margin-block-end: .35rem; }
 .recent-signatures-header :is(h2, h3) { margin: 0; }
-.signature-pagination { display: none; }
 @media screen and (min-width: 52rem) {
-  .recent-signatures { overflow: hidden; scrollbar-width: none; }
+  .recent-signatures { scroll-snap-type: none; cursor: grab; user-select: none; }
+  .recent-signatures:active { cursor: grabbing; }
   .sidebar-signatures .recent-signatures li { flex-basis: clamp(5.5rem, 38%, 7.5rem); box-sizing: border-box; }
-  .signature-pagination { display: flex; gap: .15rem; }
-  .signature-page-button {
-    display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
-    border: 0; color: var(--accent); background: transparent;
-  }
-  .signature-page-button svg { width: 21px; height: 21px; stroke-width: 2.7; }
-  .signature-page-button:hover:not(:disabled) { background: var(--hero-end); }
 }
 .comment-pagination { justify-content: center; gap: 1.25rem; margin-block-start: .9rem; }
 .comment-pagination :is(a, span) { display: inline-flex; align-items: center; gap: .3rem; text-decoration: none; }
@@ -417,6 +412,7 @@ body:has(.campaign-contact-panel[open]) { overflow: hidden; }
 .comment-pagination a:hover { text-decoration: underline; }
 .campaign-sharing .share-qr { --share-icon-size: 3rem; margin-block-start: .75rem; gap: .55rem 1rem; }
 .campaign-sharing .share-qr :is(img, .share-flyer svg) { width: var(--share-icon-size); height: var(--share-icon-size); flex: none; }
+.share-qr-image { display: flex; flex: none; }
 .share-qr-download { flex: 1 1 10rem; min-width: 0; }
 .share-flyer { display: inline-flex; gap: .5rem; align-items: center; }
 .information-page { max-width: 46rem; }
@@ -439,3 +435,8 @@ body:has(.campaign-contact-panel[open]) { overflow: hidden; }
   .contact-page { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: start; gap: 1.25rem; }
   .site-contact-card { margin: 0; }
 }
+
+.site-nav .site-cta { display: inline-flex; gap: .4rem; align-items: center; }
+.site-nav .site-cta:hover { text-decoration: none; }
+.campaign-sharing .share-link input { margin-top: 0; }
+.campaign-sharing .share-link button { align-self: stretch; height: auto; }

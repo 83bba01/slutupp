@@ -11,6 +11,7 @@ const utilityPaths = {
   email: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm-2 2 10 7L22 7',
   sign: 'M12 19h9M4 20l4-.8 11-11a2.1 2.1 0 0 0-3-3L5 16l-1 4Zm10-13 3 3',
   flyer: 'M6 3h8l4 4v14H6zM14 3v5h5M9 12h6m-6 4h6',
+  plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6 6 18',
   previous: 'm14 6-6 6 6 6',
   next: 'm10 6 6 6-6 6',

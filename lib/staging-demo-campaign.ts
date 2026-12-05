@@ -39,20 +39,27 @@ export async function seedStagingCampaign(categoryId: number) {
   if (existing < total) {
     for (let start = 0; start < total; start += 750) {
       const now = Date.now();
-      await db().signature.createMany({
-        skipDuplicates: true,
-        data: Array.from({ length: Math.min(750, total - start) }, (_, index) => {
-          const countryCode = ['SE', 'SE', 'SE', 'SE', 'NO', 'DK', 'FI'][randomInt(7)];
-          const createdAt = new Date(now - randomInt(35 * 86400000));
-          return {
-            campaignId: campaign.id, firstName: names[randomInt(names.length)], lastName: familyNames[randomInt(familyNames.length)],
-            email: `demo-park-${start + index}@example.invalid`, countryCode,
-            postalCode: String(randomInt(countryCode === 'NO' || countryCode === 'DK' ? 1000 : 10000,
-              countryCode === 'NO' || countryCode === 'DK' ? 10000 : 100000)),
-            comment: comments[randomInt(comments.length)] + ' ' + additions[randomInt(additions.length)],
-            commentVisible: true, emailUpdatesOptIn: false, status: 'confirmed', createdAt, confirmedAt: createdAt,
-          };
-        }),
+      await db().$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM Campaign WHERE id = ${campaign.id} FOR UPDATE`;
+        const inserted = await tx.signature.createMany({
+          skipDuplicates: true,
+          data: Array.from({ length: Math.min(750, total - start) }, (_, index) => {
+            const countryCode = ['SE', 'SE', 'SE', 'SE', 'NO', 'DK', 'FI'][randomInt(7)];
+            const createdAt = new Date(now - randomInt(35 * 86400000));
+            return {
+              campaignId: campaign.id, firstName: names[randomInt(names.length)], lastName: familyNames[randomInt(familyNames.length)],
+              email: `demo-park-${start + index}@example.invalid`, countryCode,
+              postalCode: String(randomInt(countryCode === 'NO' || countryCode === 'DK' ? 1000 : 10000,
+                countryCode === 'NO' || countryCode === 'DK' ? 10000 : 100000)),
+              comment: comments[randomInt(comments.length)] + ' ' + additions[randomInt(additions.length)],
+              commentVisible: true, emailUpdatesOptIn: false, status: 'confirmed', createdAt, confirmedAt: createdAt,
+            };
+          }),
+        });
+        if (inserted.count) await tx.campaign.update({
+          where: { id: campaign.id },
+          data: { publicCommentCount: { increment: inserted.count } },
+        });
       });
     }
   }

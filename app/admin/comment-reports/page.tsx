@@ -18,7 +18,7 @@ export default async function CommentReports({ searchParams }: {
     where: { status: status === 'pending' ? 'pending' : { not: 'pending' } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     skip: (page - 1) * 25, take: 26,
-    select: { id: true, reason: true, status: true, createdAt: true, reviewedAt: true,
+    select: { id: true, reason: true, reporterName: true, reporterEmail: true, status: true, createdAt: true, reviewedAt: true,
       signature: { select: { firstName: true, comment: true, commentVisible: true, campaign: { select: { title: true } } } } },
   });
   const campaignReports = await db().campaignReport.findMany({
@@ -61,6 +61,7 @@ export default async function CommentReports({ searchParams }: {
       {campaignReports.slice(0, 25).map(report => <article key={report.id}>
         <h3><Link href={'/kampanj/' + report.campaign.slug}>{report.campaign.title}</Link></h3>
         <p>{report.createdAt.toLocaleString('en-GB', { timeZone: 'Europe/Stockholm' })}</p>
+        {report.reporterEmail && <p>Reported by {report.reporterName} ({report.reporterEmail})</p>}
         <p className="campaign-body">{report.reason}</p>
         {!report.reviewedAt && <form action={reviewCampaign}>
           <input type="hidden" name="id" value={report.id} />
@@ -75,6 +76,7 @@ export default async function CommentReports({ searchParams }: {
       <p>{report.status} · {report.createdAt.toLocaleString('en-GB', { timeZone: 'Europe/Stockholm' })}</p>
       <h3>Comment by {report.signature.firstName}</h3>
       <p className="campaign-body">{report.signature.comment}</p>
+      {report.reporterEmail && <p>Reported by {report.reporterName} ({report.reporterEmail})</p>}
       <h3>Report reason</h3>
       <p className="campaign-body">{report.reason}</p>
       {report.reviewedAt && <p>Reviewed {report.reviewedAt.toLocaleString('en-GB', { timeZone: 'Europe/Stockholm' })}</p>}

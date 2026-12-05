@@ -65,7 +65,7 @@ export async function confirmSignature(token: string): Promise<'confirmed' | 'al
   return db().$transaction(async tx => {
     const verificationTokenHash = hash(token);
     const signature = await tx.signature.findUnique({
-      where: { verificationTokenHash }, select: { id: true, campaignId: true },
+      where: { verificationTokenHash }, select: { id: true, campaignId: true, commentVisible: true, comment: true },
     });
     if (!signature) return 'invalid';
     const [campaignStatus] = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM Campaign WHERE id = ${signature.campaignId} FOR UPDATE`;
@@ -82,7 +82,11 @@ export async function confirmSignature(token: string): Promise<'confirmed' | 'al
     }
 
     const campaign = await tx.campaign.update({
-      where: { id: signature.campaignId }, data: { confirmedSignatureCount: { increment: 1 } },
+      where: { id: signature.campaignId },
+      data: {
+        confirmedSignatureCount: { increment: 1 },
+        publicCommentCount: signature.commentVisible && signature.comment !== null ? { increment: 1 } : undefined,
+      },
       select: { confirmedSignatureCount: true },
     });
     const threshold = campaign.confirmedSignatureCount;

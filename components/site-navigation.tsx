@@ -15,7 +15,7 @@ export function SiteNavigation({ staging }: { staging: boolean }) {
       <Link href="/nyheter">Nyheter och tips</Link>
       {staging && <Link href="/kampanj/parker-for-alla-test">Testkampanj</Link>}
       {staging && <DesignPicker />}
-      <Link href="/kampanj/skapa" className="site-cta">Skapa namninsamling</Link>
+      <Link href="/kampanj/skapa" className="site-cta"><ShareIcon name="plus" /> Skapa namninsamling</Link>
     </nav>
   </header>;
 }

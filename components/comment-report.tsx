@@ -7,24 +7,24 @@ type Captcha = { ready: (callback: () => void) => void; execute: (key: string, o
 type ReportResult = 'sent' | 'invalid' | 'captcha' | 'unavailable';
 
 export function CommentReport({ id, siteKey, action, report, campaign = false, buttonText }: {
-  campaign?: boolean; buttonText?: string; id: string; siteKey: string; action: string; report: (id: string, reason: string, token: string) => Promise<ReportResult>;
+  campaign?: boolean; buttonText?: string; id: string; siteKey: string; action: string; report: (id: string, form: FormData) => Promise<ReportResult>;
 }) {
   const label = buttonText ?? (campaign ? 'Granska kampanjen' : 'Granska kommentar');
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [reason, setReason] = useState('');
   const [result, setResult] = useState<ReportResult | ''>('');
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !reason.trim()) return;
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
     const api = (window as Window & { grecaptcha?: Captcha }).grecaptcha;
     if (!api || !ready) return;
     setBusy(true);
     try {
-      const token = await api.execute(siteKey, { action });
-      const outcome = await report(id, reason, token);
+      data.set('captcha', await api.execute(siteKey, { action }));
+      const outcome = await report(id, data);
       setResult(outcome);
       if (outcome === 'sent') setOpen(false);
     } catch {
@@ -52,14 +52,16 @@ export function CommentReport({ id, siteKey, action, report, campaign = false, b
           onReady={() => (window as Window & { grecaptcha?: Captcha }).grecaptcha?.ready(() => setReady(true))}
           onError={() => setResult('unavailable')} />
         <form onSubmit={submit}>
+          <label>Namn<input name="name" autoComplete="name" maxLength={100} required /></label>
+          <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
           <label>{campaign ? "Varför bör kampanjen granskas?" : "Varför tycker du kommentaren ska granskas?"}
-            <textarea autoFocus value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} rows={3} required />
+            <textarea name="reason" maxLength={1000} rows={3} required />
           </label>
           <button type="submit" disabled={!ready || busy}>{busy ? 'Skickar…' : 'Skicka rapport'}</button>
         </form>
       </> : <p role="status">Rapportering är tillfälligt otillgänglig.</p>}
       {result && result !== 'sent' && <p role="status">{result === 'captcha' ? 'Säkerhetskontrollen misslyckades. Försök igen.'
-        : result === 'invalid' ? 'Kontrollera din motivering och försök igen.' : 'Rapporten kunde inte skickas just nu.'}</p>}
+        : result === 'invalid' ? 'Kontrollera namn, e-postadress och motivering.' : 'Rapporten kunde inte skickas just nu.'}</p>}
     </div>}
   </div>;
 }
