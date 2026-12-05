@@ -17,7 +17,7 @@ export function SwishNumber({ value }: { value: string }) {
   </div>;
 }
 
-export function CampaignSharing({ url, qr, title }: { url: string; qr: string; title: string }) {
+export function CampaignSharing({ url, qr, title, flyerPath }: { url: string; qr: string; title: string; flyerPath?: string }) {
   const [feedback, setFeedback] = useState('');
   const encoded = encodeURIComponent(url);
   const links: [ShareIconName, string, string][] = [
@@ -50,6 +50,13 @@ export function CampaignSharing({ url, qr, title }: { url: string; qr: string; t
         <ShareIcon name="print" /><span className="share-action-label">Skriv ut</span>
       </button>
     </div>
+    {flyerPath && <details className="share-flyer">
+      <summary>Skriv ut flyer</summary>
+      <ul>
+        <li><a href={flyerPath + '?antal=1'} target="_blank" rel="noopener">En flyer per A4</a></li>
+        <li><a href={flyerPath + '?antal=2'} target="_blank" rel="noopener">Två flyers per A4</a></li>
+      </ul>
+    </details>}
     <p className="share-qr"><img src={qr} width={100} height={100} alt="QR-kod till kampanjen" />
       <a href={qr} download="slutupp-kampanj-qr.png" aria-label="Ladda ner QR-koden">
         Ladda hem QR-kod med länk till kampanjen

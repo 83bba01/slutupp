@@ -1,0 +1,41 @@
+.page { max-width: 186mm; margin: 1.5rem auto; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.sheet { color-scheme: light; color: #17241d; }
+.flyer {
+  box-sizing: border-box; display: grid; align-content: center; gap: 3mm;
+  margin: 0; padding: 5mm; border: 1px solid #aebdb4; border-radius: 0;
+  background: #fff; line-height: 1.35; overflow-wrap: anywhere;
+}
+.flyer p, .flyer dl, .flyer dd { margin: 0; }
+.eyebrow { font-size: .88rem; font-weight: 650; color: #395347; }
+.title { margin: 0; font: 750 clamp(1.45rem, 5vw, 2.35rem)/1.1 system-ui, sans-serif; letter-spacing: -.025em; }
+.media { position: relative; }
+.cover { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
+.qr { display: block; width: clamp(18mm, 19vw, 30mm); height: auto; background: #fff; padding: 1mm; }
+.media .qr { position: absolute; inset: auto 3mm 3mm auto; }
+.qrOnly { justify-self: start; border: 1px solid #aebdb4; }
+.meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2mm; }
+.meta dt { color: #395347; }
+.meta dd { font-weight: 650; }
+.invitation { display: grid; gap: 1mm; padding-top: 2mm; border-top: 1px solid #aebdb4; }
+.invitation a { color: #17241d; text-decoration: none; }
+.sheet[data-copies="2"] .flyer + .flyer { margin-top: 5mm; }
+@media (min-width: 40rem), print {
+  .sheet[data-copies="2"] .flyer { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2mm 4mm; }
+  .sheet[data-copies="2"] :is(header, .invitation) { grid-column: 1 / -1; }
+  .sheet[data-copies="2"] :is(.media, .qrOnly) { grid-column: 1; grid-row: 2 / span 2; align-self: center; }
+  .sheet[data-copies="2"] :is(.meta, .excerpt) { grid-column: 2; }
+}
+@media print {
+  .toolbar { display: none; }
+  .page { width: 100%; margin: 0; padding: 0; }
+  .flyer { min-height: 270mm; break-inside: avoid; }
+  .sheet[data-copies="2"] .flyer {
+    min-height: 132mm; padding: 3mm 5mm; gap: 2mm;
+    font-size: 9.5pt;
+  }
+  .sheet[data-copies="2"] .title { font-size: 17pt; }
+  .sheet[data-copies="2"] .cover { height: 41mm; }
+  .sheet[data-copies="2"] .qr { width: 22mm; }
+  .sheet[data-copies="2"] .flyer + .flyer { margin-top: 4mm; }
+}

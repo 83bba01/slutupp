@@ -33,7 +33,7 @@ fieldset label { font-weight: 400; }
 @media print {
   main:not(.campaign-page):has(.campaign-sharing) > :not(.campaign-sharing),
   .campaign-page > :not(.campaign-overview), .campaign-overview > :not(.campaign-content),
-  .campaign-content > :not(.campaign-sharing), .share-actions, .share-link button, .share-qr a { display: none; }
+  .campaign-content > :not(.campaign-sharing), .share-actions, .share-link button, .share-qr a, .share-flyer { display: none; }
   .print-campaign-title { display: block; }
   .campaign-sharing { color: black; box-shadow: none; }
 }

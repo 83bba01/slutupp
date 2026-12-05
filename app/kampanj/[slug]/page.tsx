@@ -3,6 +3,7 @@ import { CampaignTimeline } from '../../../components/campaign-timeline';
 import { CampaignMap } from '../../../components/campaign-map';
 import { contactCampaign } from '../../../lib/campaign-contact';
 import QRCode from 'qrcode';
+import { CampaignSigningForm } from '../../../components/campaign-signing-form';
 import { CampaignSharing } from '../../../components/campaign-sharing';
 import { CommentReport } from '../../../components/comment-report';
 import { campaignReportAction, createCampaignReport, createCommentReport, reportAction, verifyReportCaptcha } from '../../../lib/comment-reports';
@@ -14,6 +15,8 @@ import { requestSignature } from '../../../lib/signatures';
 import { sendConfirmationEmail } from '../../../lib/mail';
 
 export const dynamic = 'force-dynamic';
+
+const commentsPerPage = 4;
 
 const messages: Record<string, string> = {
   sent: 'Om underskriften behöver bekräftas får du ett mejl med en länk.',
@@ -52,7 +55,7 @@ export default async function CampaignPage({ params, searchParams }: {
     db().signature.findMany({
       where: { campaignId: campaign.id, status: 'confirmed', commentVisible: true, comment: { not: null } },
       select: { id: true, firstName: true, comment: true, createdAt: true },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (commentPage - 1) * 12, take: 13,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (commentPage - 1) * commentsPerPage, take: commentsPerPage + 1,
     }),
     db().milestoneDefinition.findFirst({
       where: { enabled: true, OR: [{ switchAt: null }, { switchAt: { gt: campaign.confirmedSignatureCount } }] },
@@ -139,12 +142,12 @@ export default async function CampaignPage({ params, searchParams }: {
 
   const siteKey = process.env.RECAPTCHA_SECRET_KEY ? process.env.RECAPTCHA_SITE_KEY ?? '' : '';
 
-  function renderRecentSignatures(headingId: string) {
+  function renderRecentSignatures(headingId: string, sidebar = false) {
     if (!recent.length) return null;
-    return <section className="campaign-recent-signatures" aria-labelledby={headingId}>
+    return <section className={sidebar ? "campaign-recent-signatures sidebar-signatures" : "campaign-recent-signatures"} aria-labelledby={headingId}>
       <h2 id={headingId}>Senaste underskrifter</h2>
-      <ul className="recent-signatures" tabIndex={0} aria-labelledby={headingId}>
-        {recent.map(signature => <li key={signature.id}>
+      <ul className="recent-signatures" tabIndex={sidebar ? undefined : 0} aria-labelledby={headingId}>
+        {(sidebar ? recent.slice(0, 3) : recent).map(signature => <li key={signature.id}>
           <strong>{signature.firstName} {Array.from(signature.lastName.trim())[0]?.toLocaleUpperCase('sv-SE')}.</strong>
           <time dateTime={signature.createdAt.toISOString()}>{elapsedTime(signature.createdAt, now)}</time>
         </li>)}
@@ -165,7 +168,10 @@ export default async function CampaignPage({ params, searchParams }: {
         <CommentReport campaign id={'kampanj-' + campaign.id} siteKey={siteKey} action={campaignReportAction} report={reportCampaign} />
       </div>
       {campaign.image && <figure className="campaign-figure">
-        <img className="campaign-cover" src={'/kampanj/' + slug + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
+        <div className="campaign-cover-with-qr">
+          <img className="campaign-cover" src={campaignPath + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
+          <img className="campaign-cover-qr" src={shareQr} width={88} height={88} alt="QR-kod till namninsamlingen" />
+        </div>
         {slug === 'parker-for-alla-test' && <figcaption>Tantolunden. Foto <a href="https://commons.wikimedia.org/wiki/File:Tantolunden_2026_1.jpg">Ascilto</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>}
       </figure>}
       {campaign.categories.length > 0 && <ul className="campaign-category-links" aria-label="Kategorier">
@@ -225,15 +231,16 @@ export default async function CampaignPage({ params, searchParams }: {
       {campaign.history.length > 0 && <details><summary>Tidigare rubriker</summary>
         <ul>{campaign.history.map((change, index) => <li key={index}>{change.before} → {change.after}</li>)}</ul>
       </details>}
-      {renderRecentSignatures('recent-signatures-title')}
     </article>
+    {renderRecentSignatures('recent-signatures-title')}
     {campaign.locationAddress?.trim() && <CampaignMap address={campaign.locationAddress}
       imagePath={process.env.GOOGLE_MAPS_API ? campaignPath + '/karta' : undefined} />}
-    <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} />
+    <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} flyerPath={campaignPath + '/flyer'} />
     {(comments.length > 0 || commentPage > 1) && <section id="kommentarer">
       <h2 id="recent-comments-title">Kommentarer</h2>
       <ul className="recent-comments" tabIndex={0} aria-labelledby="recent-comments-title">
-      {comments.slice(0, 12).map(comment => <li key={comment.id}><article className="campaign-comment">
+      {comments.slice(0, commentsPerPage).map(comment => <li key={comment.id}><article className="campaign-comment">
+        <span className="campaign-comment-quote" aria-hidden="true">“</span>
         <header><strong>{comment.firstName}</strong>{' · '}<time dateTime={comment.createdAt.toISOString()}>
           {comment.createdAt.toLocaleDateString('sv-SE', { dateStyle: 'long', timeZone: 'Europe/Stockholm' })}
         </time></header>
@@ -242,7 +249,7 @@ export default async function CampaignPage({ params, searchParams }: {
       </article></li>)}
       </ul>
       {commentPage > 1 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage - 1) + '#kommentarer'}>Nyare kommentarer</Link></p>}
-      {comments.length > 12 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage + 1) + '#kommentarer'}>Äldre kommentarer</Link></p>}
+      {comments.length > commentsPerPage && <p><Link href={campaignPath + '?kommentarer=' + (commentPage + 1) + '#kommentarer'}>Äldre kommentarer</Link></p>}
     </section>}
     <CampaignTimeline milestones={campaign.milestones} updates={updates} now={now} />
     </div>
@@ -263,20 +270,25 @@ export default async function CampaignPage({ params, searchParams }: {
           {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
         </>}
       </section>
-    {campaign.status === 'published' && <section id="skriv-under" aria-labelledby="sign-campaign-heading" data-sign-status={status && messages[status] ? status : undefined}>
+    {renderRecentSignatures('sidebar-recent-signatures-title', true)}
+    {campaign.status === 'published' && <CampaignSigningForm status={status && messages[status] ? status : undefined}>
       <h2 id="sign-campaign-heading">Skriv under</h2>
       <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
       {status && messages[status] && <p role="status">{messages[status]}</p>}
       <form action={sign}>
-        <label>Förnamn<input name="firstName" autoComplete="given-name" maxLength={100} required /></label>
-        <label>Efternamn<input name="lastName" autoComplete="family-name" maxLength={100} required /></label>
+        <div className="signature-field-row">
+          <label>Förnamn<input name="firstName" autoComplete="given-name" maxLength={100} required /></label>
+          <label>Efternamn<input name="lastName" autoComplete="family-name" maxLength={100} required /></label>
+        </div>
         <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required aria-describedby="email-privacy" /></label>
         <small id="email-privacy">Vi offentliggör inte din e-post</small>
-        <label>Postnummer<input name="postalCode" autoComplete="postal-code" maxLength={20} required /></label>
-        <label>Land (Frivilligt)<select name="countryCode" autoComplete="country">
-          <option value="">Välj land</option><option value="SE">Sverige</option><option value="NO">Norge</option>
-          <option value="FI">Finland</option><option value="DK">Danmark</option>
-        </select></label>
+        <div className="signature-field-row">
+          <label>Postnummer<input name="postalCode" autoComplete="postal-code" maxLength={20} required /></label>
+          <label>Land (Frivilligt)<select name="countryCode" autoComplete="country">
+            <option value="">Välj land</option><option value="SE">Sverige</option><option value="NO">Norge</option>
+            <option value="FI">Finland</option><option value="DK">Danmark</option>
+          </select></label>
+        </div>
         <label>Varför är det här viktigt för dig? (Frivilligt)<textarea name="comment" maxLength={1000} rows={4} /></label>
         <fieldset>
           <legend>E-postutskick</legend>
@@ -286,7 +298,7 @@ export default async function CampaignPage({ params, searchParams }: {
         <button type="submit">SKRIV UNDER</button>
         <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>
       </form>
-    </section>}
+    </CampaignSigningForm>}
     </aside>
     </div>
     <div className="campaign-report-footer">

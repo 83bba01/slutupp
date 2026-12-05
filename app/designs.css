@@ -125,6 +125,12 @@ details[open] > summary { margin-bottom: .65rem; }
 [data-design="medborgare"] .campaign-results > article { border-inline-start: 4px solid var(--accent); }
 .campaign-figure { margin: 0 0 1.4rem; }
 .campaign-figure .campaign-cover { margin-bottom: .35rem; aspect-ratio: 16 / 9; object-fit: cover; }
+.campaign-cover-with-qr { position: relative; }
+.campaign-cover-qr {
+  position: absolute; inset: auto clamp(.55rem, 2vw, 1rem) clamp(.55rem, 2vw, 1rem) auto;
+  width: clamp(3.5rem, 11vw, 5.5rem); height: auto; padding: .2rem;
+  background: #fff; border-radius: .45rem;
+}
 .campaign-figure figcaption { font-size: .79rem; color: var(--muted); }
 [data-design="skogsro"] .campaign-figure .campaign-cover { aspect-ratio: 2 / 1; }
 [data-design="skogsro"] .campaign-goal { background: var(--hero-end); }
@@ -177,10 +183,8 @@ details[open] > summary { margin-bottom: .65rem; }
   .campaign-page { max-width: 76rem; }
   .campaign-overview {
     display: grid; align-items: start; gap: 1.35rem;
-    grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 31%, 22rem);
   }
-  [data-design="redaktion"] .campaign-overview, [data-design="klarhet"] .campaign-overview { grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr); }
-  [data-design="kustlinje"] .campaign-overview, [data-design="iris"] .campaign-overview { grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr); }
 }
 @media (max-width: 51.999rem) {
   .recent-signatures, .recent-comments {
@@ -232,7 +236,7 @@ details[open] > summary { margin-bottom: .65rem; }
   .mobile-sign-count small { display: block; font-size: 1.1rem; color: var(--muted); }
   .mobile-sign-bar a { text-decoration: none; white-space: nowrap; }
   .mobile-sign-progress { grid-column: 1 / -1; width: 100%; height: .65rem; accent-color: var(--accent); }
-  .campaign-signing-column > .campaign-goal,
+  .campaign-signing-column > .campaign-goal, .sidebar-signatures,
   #skriv-under:not(:target):not([data-sign-status]) { display: none; }
   #skriv-under { scroll-margin-block-start: 1rem; }
 }
@@ -313,22 +317,47 @@ details[open] > summary { margin-bottom: .65rem; }
 .campaign-avatar { display: block; object-fit: cover; border-radius: 50%; flex: none; }
 .campaign-recent-signatures { margin: 1.4rem 0 0; background: var(--surface); border: 1px solid var(--line); }
 .campaign-comment { position: relative; }
-.campaign-comment > header { padding-inline-end: 2rem; }
+.campaign-comment > header { padding-inline: 1.8rem 2rem; }
+.campaign-comment-quote {
+  position: absolute; inset: .72rem auto auto .85rem;
+  font: 700 2.8rem/1 Georgia, serif; color: var(--muted);
+}
 .campaign-comment .comment-report-button {
   position: absolute; inset: .4rem .4rem auto auto; padding: .35rem; margin: 0;
   display: grid; place-items: center;
 }
+.campaign-comment button.comment-report-button, .campaign-report-bottom button.campaign-report-button {
+  color: var(--muted); font-weight: 400;
+}
+.campaign-comment button.comment-report-button:hover, .campaign-report-bottom button.campaign-report-button:hover {
+  color: var(--accent);
+}
 .campaign-comment > .campaign-body { margin-block-end: 0; }
 .campaign-comment:has(.comment-report-button[aria-expanded="true"]) > .campaign-body { margin-block-end: .65rem; }
-.campaign-sharing .share-print { color: var(--accent); background: transparent; padding: .35rem .6rem; }
+.campaign-sharing .share-print { color: var(--accent); background: transparent; padding: .35rem .6rem; font-weight: 400; }
 .campaign-sharing .share-print:hover { background: var(--hero-end); }
 .campaign-sharing .share-qr a { text-decoration: none; }
 @media screen and (min-width: 52rem) {
-  .campaign-signing-column {
-    position: sticky; top: 1rem; max-height: calc(100dvh - 2rem);
-    overflow-y: auto; padding: .25rem; scrollbar-width: thin;
+  .campaign-signing-column { align-self: stretch; }
+  .campaign-signing-column > section { padding: clamp(.85rem, 1.65vw, 1.25rem); }
+  .campaign-signing-column .sidebar-signatures { margin: 0 0 1rem; }
+  .sidebar-signatures .recent-signatures { max-height: none; overflow: visible; padding: 0; }
+  .sidebar-signatures h2 { font-size: 1.05rem; }
+  #skriv-under {
+    position: sticky;
+    top: min(1rem, calc(100dvh - var(--signing-form-height, 0px) - 1rem));
   }
 }
 @media screen and (max-width: 51.999rem) {
   .campaign-sharing .share-print { padding: 0; }
 }
+
+.signature-field-row {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem;
+  align-items: end;
+}
+.signature-field-row label, #skriv-under fieldset { min-width: 0; }
+.share-flyer { margin-block-start: .7rem; }
+.share-flyer summary { color: var(--accent); font-weight: 400; }
+.share-flyer ul { display: flex; flex-wrap: wrap; gap: .45rem 1rem; margin: 0; padding: 0; list-style: none; }
+.share-flyer a { text-decoration: none; }
