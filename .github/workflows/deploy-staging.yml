@@ -66,6 +66,30 @@ jobs:
           echo "::add-mask::$smoke_key"
           printf '%s' "$smoke_key" > .next/standalone/.smoke-key
           tar -czf "$RUNNER_TEMP/slutupp.tar.gz" -C .next/standalone .
+          ssh "${ssh_options[@]}" "$target" 'bash -s' <<'REMOTE_CLEANUP'
+          set -euo pipefail
+          cd "$HOME/apps/slutupp/tstv2.slutupp.se"
+          if [[ -d releases && ! -L releases ]]; then
+            active=$(sed -nE "s|.*require\('\./releases/([0-9]+-[0-9]+)/start-staging\.cjs'\).*|\1|p" app.js)
+            rollback=''
+            if [[ -f tmp/app.js.previous ]]; then
+              rollback=$(sed -nE "s|.*require\('\./releases/([0-9]+-[0-9]+)/start-staging\.cjs'\).*|\1|p" tmp/app.js.previous)
+            fi
+            if [[ "$active" =~ ^[0-9]+-[0-9]+$ && -f "releases/$active/server.js" ]]; then
+              extra=0
+              while IFS= read -r candidate; do
+                name=${candidate#releases/}
+                [[ "$name" =~ ^[0-9]+-[0-9]+$ && "$name" != "$active" && "$name" != "$rollback" ]] || continue
+                if [[ "$extra" == 0 && -f "$candidate/server.js" && -d "$candidate/.next" ]]; then
+                  extra=1
+                  continue
+                fi
+                # These directories contain generated deployment artifacts only.
+                rm -rf -- "$candidate/.next" "$candidate/node_modules" "$candidate/migration-runtime"
+              done < <(find releases -mindepth 1 -maxdepth 1 -type d | sort -Vr)
+            fi
+          fi
+          REMOTE_CLEANUP
           ssh "${ssh_options[@]}" "$target" "
             set -eu
             cd \"\$HOME/apps/slutupp/tstv2.slutupp.se\"
