@@ -125,12 +125,6 @@ details[open] > summary { margin-bottom: .65rem; }
 [data-design="medborgare"] .campaign-results > article { border-inline-start: 4px solid var(--accent); }
 .campaign-figure { margin: 0 0 1.4rem; }
 .campaign-figure .campaign-cover { margin-bottom: .35rem; aspect-ratio: 16 / 9; object-fit: cover; }
-.campaign-cover-with-qr { position: relative; }
-.campaign-cover-qr {
-  position: absolute; inset: auto clamp(.55rem, 2vw, 1rem) clamp(.55rem, 2vw, 1rem) auto;
-  width: clamp(3.5rem, 11vw, 5.5rem); height: auto; padding: .2rem;
-  background: #fff; border-radius: .45rem;
-}
 .campaign-figure figcaption { font-size: .79rem; color: var(--muted); }
 [data-design="skogsro"] .campaign-figure .campaign-cover { aspect-ratio: 2 / 1; }
 [data-design="skogsro"] .campaign-goal { background: var(--hero-end); }
@@ -235,7 +229,6 @@ details[open] > summary { margin-bottom: .65rem; }
     display: inline-grid; place-items: center; flex: none;
     width: 2.75rem; height: 2.75rem; padding: 0;
   }
-  .campaign-sharing .share-qr img { width: 3rem; height: 3rem; }
 }
 @media screen and (min-width: 52rem), print {
   .campaign-sharing .share-link button .share-icon { display: none; }
@@ -317,7 +310,7 @@ details[open] > summary { margin-bottom: .65rem; }
     top: min(1rem, calc(100dvh - var(--signing-form-height, 0px) - 1rem));
     font-size: .94rem; line-height: 1.35;
   }
-  #skriv-under h2 { margin-block-end: .55rem; }
+  #skriv-under h2 { margin-block-end: .55rem; font-size: clamp(1.85rem, 3vw, 2.2rem); font-weight: 800; }
   #skriv-under > p { margin-block: 0 .65rem; }
   #skriv-under form { gap: .55rem; }
   #skriv-under :is(input:not([type="radio"]), select, textarea) { padding: .45rem .55rem; }
@@ -350,7 +343,7 @@ details[open] > summary { margin-bottom: .65rem; }
 .campaign-goal-heading { margin-block-end: .65rem; font-size: 1rem; }
 .campaign-goal-heading strong { font-size: clamp(1.7rem, 3vw, 2.45rem); }
 .campaign-goal-heading b { font-size: clamp(1.25rem, 2vw, 1.65rem); }
-.sidebar-signatures { margin-block-start: .8rem; }
+.sidebar-signatures { margin: .8rem 0 0; padding: 0; background: transparent; }
 .sidebar-signatures h3 { margin: 0 0 .4rem; font-size: 1rem; }
 .recent-signatures, .recent-signatures-page {
   display: flex; min-width: 0; gap: .55rem; margin: 0; padding: 0; list-style: none;
@@ -374,7 +367,7 @@ details[open] > summary { margin-bottom: .65rem; }
   display: flex; justify-content: space-between; align-items: center; gap: .45rem;
 }
 .recent-signatures-header { margin-block-end: .65rem; }
-.recent-signatures-header h2 { margin: 0; }
+.recent-signatures-header :is(h2, h3) { margin: 0; }
 .signature-pagination { display: flex; gap: .35rem; }
 .signature-pagination button {
   display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0;
@@ -386,26 +379,10 @@ details[open] > summary { margin-bottom: .65rem; }
 .comment-pagination span { color: var(--muted); opacity: .7; }
 .comment-pagination svg { flex: none; }
 .comment-pagination a:hover { text-decoration: underline; }
-.campaign-sharing .share-qr { margin-block-start: .75rem; }
-.share-qr-actions { min-width: 0; }
-.share-print-row { display: flex; align-items: center; flex-wrap: nowrap; gap: .5rem .85rem; }
-.share-print-row .share-print, .share-flyer summary {
-  display: inline-flex; align-items: center; gap: .3rem; text-align: start;
-  padding: .15rem 0; color: var(--accent); font-weight: 400;
-}
-.share-flyer { position: relative; }
-.share-flyer summary::-webkit-details-marker { display: none; }
-.share-flyer[open] summary { margin: 0; }
-.share-flyer ul {
-  position: absolute; z-index: 1; inset: calc(100% + .3rem) 0 auto auto; width: max-content;
-  margin: 0; padding: .35rem .7rem; list-style: none;
-  border: 1px solid var(--line); border-radius: .45rem; background: var(--surface); box-shadow: var(--shadow);
-}
-.share-flyer a { display: block; padding-block: .3rem; text-decoration: none; }
-@media (max-width: 36rem) {
-  .campaign-sharing .share-qr { align-items: start; }
-  .share-qr-actions { font-size: .85rem; }
-}
+.campaign-sharing .share-qr { --share-icon-size: 3rem; margin-block-start: .75rem; gap: .55rem 1rem; }
+.campaign-sharing .share-qr :is(img, .share-flyer svg) { width: var(--share-icon-size); height: var(--share-icon-size); flex: none; }
+.share-qr-download { flex: 1 1 10rem; min-width: 0; }
+.share-flyer { display: inline-flex; gap: .5rem; align-items: center; }
 .information-page { max-width: 46rem; }
 .information-page article { border: 1px solid var(--line); box-shadow: var(--shadow); }
 .information-page article > :last-child { margin-block-end: 0; }

@@ -3,6 +3,7 @@ import { CampaignTimeline } from '../../../components/campaign-timeline';
 import { CampaignMap } from '../../../components/campaign-map';
 import { contactCampaign } from '../../../lib/campaign-contact';
 import QRCode from 'qrcode';
+import { CampaignProgress } from '../../../components/campaign-progress';
 import { RecentSignatures } from '../../../components/recent-signatures';
 import { ShareIcon } from '../../../components/share-icon';
 import { CampaignSigningForm } from '../../../components/campaign-signing-form';
@@ -169,10 +170,7 @@ export default async function CampaignPage({ params, searchParams }: {
         </li>)}
       </ul>}
       {campaign.image && <figure className="campaign-figure">
-        <div className="campaign-cover-with-qr">
-          <img className="campaign-cover" src={campaignPath + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
-          <img className="campaign-cover-qr" src={shareQr} width={88} height={88} alt="QR-kod till namninsamlingen" />
-        </div>
+        <img className="campaign-cover" src={campaignPath + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
         {slug === 'parker-for-alla-test' && <figcaption>Tantolunden. Foto <a href="https://commons.wikimedia.org/wiki/File:Tantolunden_2026_1.jpg">Ascilto</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>}
       </figure>}
       <dl className="campaign-meta">
@@ -264,8 +262,7 @@ export default async function CampaignPage({ params, searchParams }: {
         {goal && <small>Mål: {goal.threshold.toLocaleString('sv-SE')}</small>}
       </div>
       <a className="site-cta" href="#skriv-under">Skriv under <ShareIcon name="sign" /></a>
-      {goal && <progress className="mobile-sign-progress" aria-label="Framsteg mot målet"
-        value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />}
+      {goal && <CampaignProgress className="mobile-sign-progress" value={campaign.confirmedSignatureCount} max={goal.threshold} />}
     </nav>}
     <aside className="campaign-signing-column" aria-label="Stöd kampanjen">
       <section className="campaign-goal" aria-labelledby="campaign-goal-heading">
@@ -274,17 +271,10 @@ export default async function CampaignPage({ params, searchParams }: {
           {goal && <> av <b>{goal.threshold.toLocaleString('sv-SE')}</b></>} underskrifter
         </h2>
         {goal && <>
-          <progress aria-label="Framsteg mot målet" value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />
+          <CampaignProgress value={campaign.confirmedSignatureCount} max={goal.threshold} />
           {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
         </>}
-        {recentSignatures.length > 0 && <div className="sidebar-signatures">
-          <h3 id="sidebar-recent-signatures-title">Senaste underskrifter</h3>
-          <ul className="recent-signatures" tabIndex={0} aria-labelledby="sidebar-recent-signatures-title">
-            {recentSignatures.map(signature => <li key={signature.id}>
-              <strong>{signature.name}</strong><time dateTime={signature.date}>{signature.elapsed}</time>
-            </li>)}
-          </ul>
-        </div>}
+        {recentSignatures.length > 0 && <RecentSignatures signatures={recentSignatures} sidebar />}
       </section>
     {campaign.status === 'published' && <CampaignSigningForm status={status && messages[status] ? status : undefined}>
       <h2 id="sign-campaign-heading">Skriv under</h2>

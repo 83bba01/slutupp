@@ -40,6 +40,10 @@ export default async function CampaignFlyerPage({ params, searchParams }: {
     <style>{copies === 2 ? '@page { size: A4 landscape; margin: 12mm; }' : '@page { size: A4 portrait; margin: 12mm; }'}</style>
     <div className={styles.toolbar}>
       <a href={campaignPath}>Till namninsamlingen</a>
+      <nav className={styles.formats} aria-label="Utskriftsformat">
+        <a href="?antal=1" aria-current={copies === 1 ? 'true' : undefined}>En flyer · stående A4</a>
+        <a href="?antal=2" aria-current={copies === 2 ? 'true' : undefined}>Två flyers · liggande A4</a>
+      </nav>
       <PrintFlyerButton />
     </div>
     <div className={styles.sheet}>
