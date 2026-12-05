@@ -184,37 +184,55 @@ details[open] > summary { margin-bottom: .65rem; }
 .comment-report-button { display: inline-flex; gap: .4rem; align-items: center; }
 
 .campaign-meta {
-  display: grid; gap: .65rem;
+  display: grid; gap: .95rem;
   margin: 0 0 1.4rem; text-align: start;
 }
-.campaign-meta > div { min-width: 0; }
-.campaign-meta dt { color: var(--muted); font-size: .82rem; }
-.campaign-meta dd { display: flex; align-items: center; gap: .35rem; margin: 0; overflow-wrap: anywhere; }
+.campaign-recipient, .campaign-recipient dd { margin: 0; overflow-wrap: anywhere; }
+.campaign-recipient dt { color: var(--muted); font-size: 1.1rem; font-weight: 650; }
+.campaign-recipient dd { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.2; }
+.campaign-owner {
+  position: relative; display: flex; align-items: flex-start; gap: .5rem; min-width: 0;
+}
+.campaign-owner .campaign-avatar {
+  box-sizing: border-box; width: 52px; height: 52px; border: 1px solid var(--line);
+}
+.campaign-owner-info { min-width: 0; align-self: center; }
+.campaign-owner-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .7rem; }
+.campaign-owner-heading > span { font-size: .88rem; font-weight: 700; }
+.campaign-owner-name { display: block; font-size: 1.17rem; line-height: 1.25; overflow-wrap: anywhere; }
 .campaign-contact > summary {
-  display: grid; place-items: center; list-style: none; color: var(--accent);
-  min-width: 2.75rem; min-height: 2.75rem; margin: 0; border-radius: .5rem;
+  display: flex; align-items: center; gap: .35rem; min-height: 1.75rem;
+  margin: 0; color: var(--accent); list-style: none; font-size: 1rem; font-weight: 500;
 }
 .campaign-contact > summary::-webkit-details-marker { display: none; }
-.campaign-contact > summary:hover, .campaign-contact[open] > summary { background: var(--surface); }
+.campaign-contact > summary:hover, .campaign-contact[open] > summary { text-decoration: underline; }
 .campaign-contact-panel {
+  position: absolute; z-index: 3; inset-block-start: calc(100% + .4rem); inset-inline-start: 0;
+  box-sizing: border-box; width: min(100%, 28rem); overflow-wrap: anywhere;
   background: var(--surface); border: 1px solid var(--line); padding: 1rem;
   border-radius: var(--radius); box-shadow: var(--shadow);
 }
-.campaign-meta:has(.campaign-contact[open]) dd { flex-wrap: wrap; }
-.campaign-contact[open] { flex-basis: 100%; }
-.mobile-sign-bar { display: none; }
-@media screen and (max-width: 51.999rem) {
-  body:has(.mobile-sign-bar) { padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
-  .mobile-sign-bar {
-    position: fixed; z-index: 20; inset: auto 0 0;
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .4rem .55rem;
-    padding: .5rem max(1rem, env(safe-area-inset-right, 0px)) calc(.5rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
-    border-top: 1px solid var(--line); background: var(--surface); box-shadow: 0 -4px 20px #0001;
+.campaign-donation-desktop, .campaign-sign-bar { display: none; }
+@media screen {
+  .campaign-sign-bar {
+    position: fixed; z-index: 20; grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: center; gap: .4rem .55rem;
+    background: var(--surface); box-shadow: 0 -4px 20px #0001;
   }
-  .mobile-sign-count { font-size: 1.25rem; line-height: 1.3; }
-  .mobile-sign-count small { display: block; font-size: 1.1rem; color: var(--muted); }
-  .mobile-sign-bar a { text-decoration: none; white-space: nowrap; }
-  .mobile-sign-progress { grid-column: 1 / -1; width: 100%; height: .65rem; accent-color: var(--accent); }
+  .campaign-sign-count { line-height: 1.3; }
+  .campaign-sign-count small { display: block; color: var(--muted); }
+  .campaign-sign-bar a { text-decoration: none; white-space: nowrap; }
+  .campaign-sign-progress { grid-column: 1 / -1; width: 100%; height: .65rem; accent-color: var(--accent); }
+}
+@media screen and (max-width: 51.999rem) {
+  body:has(.campaign-sign-bar) { padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
+  .campaign-sign-bar {
+    inset: auto 0 0; display: grid;
+    padding: .5rem max(1rem, env(safe-area-inset-right, 0px)) calc(.5rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--line);
+  }
+  .campaign-sign-count { font-size: 1.25rem; }
+  .campaign-sign-count small { font-size: 1.1rem; }
   .campaign-signing-column > .campaign-goal,
   #skriv-under:not(:target):not([data-sign-status]) { display: none; }
   #skriv-under { scroll-margin-block-start: 1rem; }
@@ -307,11 +325,17 @@ details[open] > summary { margin-bottom: .65rem; }
 .campaign-sharing .share-print:hover { background: var(--hero-end); }
 .campaign-sharing .share-qr a { text-decoration: none; }
 @media screen and (min-width: 52rem) {
-  .campaign-signing-column { align-self: stretch; }
+  .campaign-donation-mobile { display: none; }
+  .campaign-donation-desktop { display: block; }
+  .campaign-donation-desktop img { display: block; margin-inline: auto; }
+  .campaign-page[data-sign-form-passed] .campaign-sign-bar {
+    display: grid; inset: auto max(1rem, calc((100% - 76rem) / 2)) 1rem auto;
+    width: min(25rem, calc(100% - 2rem)); box-sizing: border-box;
+    padding: .8rem 1rem; border: 1px solid var(--line); border-radius: var(--radius);
+  }
   .campaign-signing-column > section { padding: clamp(.85rem, 1.65vw, 1.25rem); }
   #skriv-under {
-    position: sticky;
-    top: min(1rem, calc(100dvh - var(--signing-form-height, 0px) - 1rem));
+    scroll-margin-block-start: 1rem;
     font-size: .94rem; line-height: 1.35;
   }
   #skriv-under h2 { margin-block-end: .55rem; font-size: clamp(1.85rem, 3vw, 2.2rem); font-weight: 800; }
@@ -343,7 +367,7 @@ details[open] > summary { margin-bottom: .65rem; }
   background: var(--hero-end); color: var(--muted); border: 1px solid var(--line); box-sizing: border-box;
 }
 .campaign-avatar-placeholder svg { width: 22px; height: 22px; }
-.sign-campaign-button, .mobile-sign-bar .site-cta { display: inline-flex; gap: .5rem; align-items: center; }
+.sign-campaign-button, .campaign-sign-bar .site-cta { display: inline-flex; gap: .5rem; align-items: center; }
 .campaign-goal-heading { margin-block-end: .65rem; font-size: 1rem; }
 .campaign-goal-heading strong { font-size: clamp(1.7rem, 3vw, 2.45rem); }
 .campaign-goal-heading b { font-size: clamp(1.25rem, 2vw, 1.65rem); }
@@ -373,11 +397,17 @@ details[open] > summary { margin-bottom: .65rem; }
 .recent-signatures-header { margin-block-end: .65rem; }
 .recent-signatures-header :is(h2, h3) { margin: 0; }
 .signature-pagination { display: flex; gap: .35rem; }
-.signature-pagination button {
+.signature-page-button {
   display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0;
   border: 1px solid var(--line); color: var(--accent); background: var(--surface);
 }
-.signature-pagination button:hover:not(:disabled) { background: var(--hero-end); }
+.signature-page-button:hover:not(:disabled) { background: var(--hero-end); }
+.sidebar-signature-controls {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .3rem;
+}
+.sidebar-signature-controls .signature-page-button { width: 1.8rem; }
+.sidebar-signature-controls .recent-signatures-page { gap: .3rem; }
+.sidebar-signature-controls .recent-signatures-page li { padding-inline: .35rem; }
 .comment-pagination { justify-content: center; gap: 1.25rem; margin-block-start: .9rem; }
 .comment-pagination :is(a, span) { display: inline-flex; align-items: center; gap: .3rem; text-decoration: none; }
 .comment-pagination span { color: var(--muted); opacity: .7; }

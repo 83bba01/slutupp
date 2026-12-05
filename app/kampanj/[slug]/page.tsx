@@ -3,10 +3,9 @@ import { CampaignTimeline } from '../../../components/campaign-timeline';
 import { CampaignMap } from '../../../components/campaign-map';
 import { contactCampaign } from '../../../lib/campaign-contact';
 import QRCode from 'qrcode';
-import { CampaignProgress } from '../../../components/campaign-progress';
+import { CampaignPageShell } from '../../../components/campaign-page-shell';
 import { RecentSignatures } from '../../../components/recent-signatures';
 import { ShareIcon } from '../../../components/share-icon';
-import { CampaignSigningForm } from '../../../components/campaign-signing-form';
 import { CampaignSharing } from '../../../components/campaign-sharing';
 import { CommentReport } from '../../../components/comment-report';
 import { campaignReportAction, createCampaignReport, createCommentReport, reportAction, verifyReportCaptcha } from '../../../lib/comment-reports';
@@ -149,14 +148,14 @@ export default async function CampaignPage({ params, searchParams }: {
     id: signature.id,
     name: signature.firstName + ' ' + (Array.from(signature.lastName.trim())[0]?.toLocaleUpperCase('sv-SE') ?? '') + '.',
     date: signature.createdAt.toISOString(),
-    elapsed: elapsedTime(signature.createdAt, now),
+    elapsed: elapsedTime(signature.createdAt, now).replace(/^för\s+/u, ''),
   }));
   function commentHref(page: number) {
     const query = new URLSearchParams({ kommentarer: String(page) });
     return campaignPath + '?' + query + '#kommentarer';
   }
 
-  return <main className="campaign-page">
+  return <CampaignPageShell key={campaign.id} signatures={campaign.confirmedSignatureCount}>
     <nav className="campaign-page-navigation" aria-label="Kampanjnavigering">
       <Link href={campaignPath + '/hantera'}>Hantera kampanj</Link>
     </nav>
@@ -173,53 +172,52 @@ export default async function CampaignPage({ params, searchParams }: {
         <img className="campaign-cover" src={campaignPath + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
         {slug === 'parker-for-alla-test' && <figcaption>Tantolunden. Foto <a href="https://commons.wikimedia.org/wiki/File:Tantolunden_2026_1.jpg">Ascilto</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>}
       </figure>}
-      <dl className="campaign-meta">
-        {campaign.recipient && <div>
+      <div className="campaign-meta">
+        {campaign.recipient && <dl className="campaign-recipient">
           <dt>Till</dt>
           <dd><strong>{campaign.recipient}</strong></dd>
-        </div>}
-        <div>
-          <dt>Kampanj av</dt>
-          <dd>
-            {campaign.profileImage
-              ? <img className="campaign-avatar" src={campaignPath + '/profilbild'} width={48} height={48} alt="" />
-              : <span className="campaign-avatar campaign-avatar-placeholder" aria-hidden="true"><ShareIcon name="profile" /></span>}
-            <strong>{campaign.organizerName}</strong>
-          <details className="campaign-contact" id="kontakta-kampanjagaren" open={!!kontakt}>
-            <summary aria-label="Kontakta kampanjägaren" title="Kontakta kampanjägaren">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />
-              </svg>
-            </summary>
-            <div className="campaign-contact-panel">
-              <h2>Kontakta kampanjägaren</h2>
-              {kontakt && <p role="status">{kontakt === 'sent' ? 'Ditt meddelande har skickats.'
-                : kontakt === 'saved' ? 'Ditt meddelande har sparats, men mejlet kunde inte levereras.'
-                : kontakt === 'limited' ? 'För många meddelanden har skickats. Försök igen om en stund.'
-                : kontakt === 'invalid' ? 'Fyll i namn, e-postadress och meddelande.' : 'Meddelandet kunde inte skickas just nu.'}</p>}
-              <form action={contact}>
-                <label>Namn<input name="name" autoComplete="name" maxLength={100} required /></label>
-                <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-                <label>Meddelande<textarea name="message" rows={4} maxLength={2000} required /></label>
-                <small>Kampanjägaren får din e-postadress och kan svara dig.</small>
-                <button>Skicka meddelande</button>
-              </form>
+        </dl>}
+        <div className="campaign-owner">
+          {campaign.profileImage
+            ? <img className="campaign-avatar" src={campaignPath + '/profilbild'} width={52} height={52} alt="" />
+            : <span className="campaign-avatar campaign-avatar-placeholder" aria-hidden="true"><ShareIcon name="profile" /></span>}
+          <div className="campaign-owner-info">
+            <div className="campaign-owner-heading">
+              <span>Kampanj av</span>
+              <details className="campaign-contact" id="kontakta-kampanjagaren" open={!!kontakt}>
+                <summary aria-label="Kontakt med kampanjägaren">
+                  <ShareIcon name="email" /> Kontakt
+                </summary>
+                <div className="campaign-contact-panel">
+                  <h2>Kontakta kampanjägaren</h2>
+                  {kontakt && <p role="status">{kontakt === 'sent' ? 'Ditt meddelande har skickats.'
+                    : kontakt === 'saved' ? 'Ditt meddelande har sparats, men mejlet kunde inte levereras.'
+                    : kontakt === 'limited' ? 'För många meddelanden har skickats. Försök igen om en stund.'
+                    : kontakt === 'invalid' ? 'Fyll i namn, e-postadress och meddelande.' : 'Meddelandet kunde inte skickas just nu.'}</p>}
+                  <form action={contact}>
+                    <label>Namn<input name="name" autoComplete="name" maxLength={100} required /></label>
+                    <label>E-post<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+                    <label>Meddelande<textarea name="message" rows={4} maxLength={2000} required /></label>
+                    <small>Kampanjägaren får din e-postadress och kan svara dig.</small>
+                    <button>Skicka meddelande</button>
+                  </form>
+                </div>
+              </details>
             </div>
-          </details>
-          </dd>
+            <strong className="campaign-owner-name">{campaign.organizerName}</strong>
+          </div>
         </div>
-      </dl>
+      </div>
 
       {slug === 'parker-for-alla-test' && <p className="campaign-demo">Testkampanj · Syntetiska underskrifter och kommentarer</p>}
       <h2>Varför är det här viktigt?</h2>
       <RichTextBody body={campaign.body} bodyIsHtml={campaign.bodyIsHtml} />
-      {campaign.swishMessage && <section>
+      {campaign.swishMessage && <section className="campaign-donation-mobile">
         <h2>Stöd kampanjen med Swish</h2>
-        <a href={'/kampanj/' + slug + '/swish'} className="swish-mobile" aria-label="Öppna Swish">
-          <img width={160} height={160} alt="Swish-QR" src={'/kampanj/' + slug + '/swish-qr'} />
+        <a href={campaignPath + '/swish'} className="swish-mobile" aria-label="Öppna Swish">
+          <img width={160} height={160} alt="Swish-QR" src={campaignPath + '/swish-qr'} />
         </a>
-        <img className="swish-desktop" width={160} height={160} alt="Skanna QR-koden med Swish" src={'/kampanj/' + slug + '/swish-qr'} />
+        <img className="swish-desktop" width={160} height={160} alt="Skanna QR-koden med Swish" src={campaignPath + '/swish-qr'} />
       </section>}
       {links.length > 0 && <nav aria-label="Kampanjens länkar">
         <h2>Kampanjens länkar</h2>
@@ -256,13 +254,13 @@ export default async function CampaignPage({ params, searchParams }: {
     </section>}
     <CampaignTimeline milestones={campaign.milestones} updates={updates} now={now} />
     </div>
-    {campaign.status === 'published' && <nav className="mobile-sign-bar" aria-label="Skriv under kampanjen">
-      <div className="mobile-sign-count">
+    {campaign.status === 'published' && <nav className="campaign-sign-bar" aria-label="Skriv under kampanjen">
+      <div className="campaign-sign-count">
         <strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> underskrifter
         {goal && <small>Mål: {goal.threshold.toLocaleString('sv-SE')}</small>}
       </div>
       <a className="site-cta" href="#skriv-under">Skriv under <ShareIcon name="sign" /></a>
-      {goal && <CampaignProgress className="mobile-sign-progress" value={campaign.confirmedSignatureCount} max={goal.threshold} />}
+      {goal && <progress className="campaign-sign-progress" data-campaign-progress aria-label="Framsteg mot målet" value={0} max={goal.threshold} />}
     </nav>}
     <aside className="campaign-signing-column" aria-label="Stöd kampanjen">
       <section className="campaign-goal" aria-labelledby="campaign-goal-heading">
@@ -271,12 +269,12 @@ export default async function CampaignPage({ params, searchParams }: {
           {goal && <> av <b>{goal.threshold.toLocaleString('sv-SE')}</b></>} underskrifter
         </h2>
         {goal && <>
-          <CampaignProgress value={campaign.confirmedSignatureCount} max={goal.threshold} />
+          <progress data-campaign-progress aria-label="Framsteg mot målet" value={0} max={goal.threshold} />
           {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
         </>}
         {recentSignatures.length > 0 && <RecentSignatures signatures={recentSignatures} sidebar />}
       </section>
-    {campaign.status === 'published' && <CampaignSigningForm status={status && messages[status] ? status : undefined}>
+    {campaign.status === 'published' && <section id="skriv-under" aria-labelledby="sign-campaign-heading" data-sign-status={status && messages[status] ? status : undefined}>
       <h2 id="sign-campaign-heading">Skriv under</h2>
       {status && messages[status] && <p role="status">{messages[status]}</p>}
       <form action={sign}>
@@ -300,14 +298,19 @@ export default async function CampaignPage({ params, searchParams }: {
           <label><input name="emailUpdates" type="radio" value="yes" required /> Ja, mejla mig om uppdateringar och när den här kampanjen går i mål</label>
         </fieldset>
         <button type="submit" className="sign-campaign-button">SKRIV UNDER <ShareIcon name="sign" /></button>
-        <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>
+        <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <Link href="/integritetspolicy">integritetspolicy</Link> och våra <Link href="/anvandarvillkor">användarvillkor</Link>.</small>
       </form>
-    </CampaignSigningForm>}
+    </section>}
+    {campaign.swishMessage && <section className="campaign-donation-desktop" aria-labelledby="campaign-donation-heading">
+      <h2 id="campaign-donation-heading">Donera till kampanjen</h2>
+      <p>Scanna QR-koden med din Swish-app för att donera till kampanjen.</p>
+      <img width={160} height={160} alt="Swish-QR" src={campaignPath + '/swish-qr'} />
+    </section>}
     </aside>
     </div>
     <div className="campaign-report-footer">
       <CommentReport campaign id={'kampanj-botten-' + campaign.id} siteKey={siteKey} action={campaignReportAction}
         report={reportCampaign} buttonText="Granska kampanjen" />
     </div>
-  </main>;
+  </CampaignPageShell>;
 }

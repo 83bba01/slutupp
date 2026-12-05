@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { ShareIcon } from './share-icon';
 import { DesignPicker } from './design-picker';
 
-const live = 'https://www.slutupp.se';
 const footerLinks = [
   ['Kontakt', '/contact'], ['Om oss', '/om-oss'], ['Integritetspolicy', '/integritetspolicy'],
   ['Användarvillkor', '/anvandarvillkor'], ['Nyheter och tips', '/nyheter'],
@@ -32,7 +31,7 @@ export function SiteFooter() {
       </div>
       <nav aria-label="Sidfotslänkar">
         {footerLinks.map(([label, path]) => <Link key={path} href={path}>{label}</Link>)}
-        <a href={live + '/namninsamling/'}>Vad är en namninsamling online?</a>
+        <Link href="/namninsamling">Vad är en namninsamling online?</Link>
       </nav>
     </div>
   </footer>;

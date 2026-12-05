@@ -7,14 +7,23 @@ export default function PrivacyPage() {
   return <main className="information-page">
     <article>
       <h1>Integritetspolicy</h1>
-      <p>SlutUpp ansvarar för personuppgifterna som behandlas på plattformen. Översikten bygger på vår <a href="https://www.slutupp.se/integritetspolicy/">fullständiga integritetspolicy på slutupp.se</a>.</p>
-      <h2>Underskrifter och kampanjer</h2>
-      <p>SlutUpp behandlar namn, e-post, postnummer och eventuella kommentarer. E-post används för bekräftelser och valda uppdateringar. Postnummer hjälper oss förstå var stödet finns. Kommentarer kan visas offentligt. På SlutUpp v2 kan också förnamn och efternamnsinitial visas bland underskrifterna.</p>
-      <p>Kampanjskapares kontaktuppgifter, eventuella profilbild och kampanjuppgifter används för publicering, administration och kommunikation. Den fullständiga policyn beskriver också kontouppgifter och vilka uppgifter som kan behövas för att aktivera donationer.</p>
-      <h2>Donationer, utskick och lagring</h2>
-      <p>Betalningspartnern hanterar kort- eller kontouppgifter vid donationer. Den publicerade policyn anger upp till tolv månaders lagring efter kampanjens slut för deltagar- och skaparuppgifter. Donationsuppgifter kan behöva sparas enligt lag. Utskick kan avslutas via avregistreringslänken.</p>
-      <h2>Säkerhet och dina rättigheter</h2>
-      <p>SlutUpp skyddar uppgifterna och begränsar åtkomsten till behöriga. Du kan be om tillgång, rättelse, radering, begränsning eller dataportabilitet, invända mot behandling eller återkalla samtycke. Kontakta oss via <Link href="/contact">kontaktsidan</Link>. Du kan också lämna klagomål till Integritetsskyddsmyndigheten.</p>
+      <h2>1. Ansvar och begrepp</h2>
+      <p>SlutUpp ansvarar för personuppgiftsbehandlingen. Kampanjer omfattar namninsamlingar och annat påverkansarbete. Kampanjskaparen startar kampanjen och deltagaren skriver under. Dataskyddsbegreppen följer GDPR.</p>
+      <h2>2. När policyn gäller</h2>
+      <p>När du startar eller skriver under en kampanj godkänner du policyn och <Link href="/anvandarvillkor">användarvillkoren</Link>.</p>
+      <h2>3. Uppgifter vi behandlar</h2>
+      <ul>
+        <li><strong>Underskrifter:</strong> Namn, e-post för bekräftelse och uppdateringar, postnummer för geografisk analys och eventuella kommentarer. Förnamn, efternamnsinitial och kommentarer kan visas offentligt på SlutUpp v2.</li>
+        <li><strong>Kampanjskapande:</strong> Namn, eventuell profilbild, e-post, telefon, postnummer och kampanjuppgifter för publicering, administration och kontakt. Kontobaserade flöden kan även omfatta skyddade lösenord och donationsaktivering kan kräva personnummer.</li>
+        <li><strong>Donationer:</strong> Belopp och betalningssätt används för transaktionen. Betalningspartnern hanterar kort- eller kontouppgifter.</li>
+        <li><strong>Utskick:</strong> Namn, e-post och postnummer. Avregistrering sker via länken i utskicket.</li>
+      </ul>
+      <h2>4. Lagring</h2>
+      <p>Kampanjuppgifter sparas upp till tolv månader efter avslutad kampanj. Donationsuppgifter sparas upp till tolv månader, med hänsyn till lagstadgad bokföring. Utskicksuppgifter sparas tills du avregistrerar dig.</p>
+      <h2>5. Säkerhet och sekretess</h2>
+      <p>Vi skyddar uppgifterna genom tekniska och organisatoriska åtgärder. Behörig personal omfattas av sekretess och utbildas i dataskydd. Servrarna finns i Göteborg under svensk lag.</p>
+      <h2>6. Rättigheter och kontakt</h2>
+      <p>Via <Link href="/contact">kontaktsidan</Link> kan du begära tillgång, rättelse, radering, begränsning eller dataportabilitet, invända mot behandling eller återkalla samtycke. Klagomål kan lämnas till Integritetsskyddsmyndigheten.</p>
     </article>
   </main>;
 }

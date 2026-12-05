@@ -31,7 +31,6 @@ export default async function ArticlePage({ params }: Props) {
         <h2>{title}</h2>
         <p>{text}</p>
       </div>)}
-      <p><a href={'https://www.slutupp.se/' + slug + '/'}>Läs originalet på slutupp.se</a></p>
       {article.sources?.map(({ label, url }) => <p key={url}><a href={url}>{label}</a></p>)}
     </article>
   </main>;

@@ -18,19 +18,22 @@ export function RecentSignatures({ signatures, sidebar = false }: { signatures: 
   const listId = sidebar ? 'sidebar-recent-signatures-list' : 'recent-signatures-list';
   const Heading = sidebar ? 'h3' : 'h2';
 
+  const previous = <button type="button" className="signature-page-button" aria-label="Nyare underskrifter" aria-controls={listId}
+    disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ShareIcon name="previous" /></button>;
+  const next = <button type="button" className="signature-page-button" aria-label="Äldre underskrifter" aria-controls={listId}
+    disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}><ShareIcon name="next" /></button>;
+  const list = <ul className="recent-signatures-page" id={listId} aria-live="polite">
+    {items.slice(currentPage * pageSize, (currentPage + 1) * pageSize)}
+  </ul>;
+
   return <section className={sidebar ? 'sidebar-signatures' : 'campaign-recent-signatures'} aria-labelledby={headingId}>
     <div className="recent-signatures-header">
       <Heading id={headingId}>Senaste underskrifter</Heading>
-      {lastPage > 0 && <div className="signature-pagination">
-        <button type="button" aria-label="Nyare underskrifter" aria-controls={listId}
-          disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ShareIcon name="previous" /></button>
-        <button type="button" aria-label="Äldre underskrifter" aria-controls={listId}
-          disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}><ShareIcon name="next" /></button>
-      </div>}
+      {!sidebar && lastPage > 0 && <div className="signature-pagination">{previous}{next}</div>}
     </div>
-    <ul className="recent-signatures-page" id={listId} aria-live="polite">
-      {items.slice(currentPage * pageSize, (currentPage + 1) * pageSize)}
-    </ul>
+    {sidebar && lastPage > 0
+      ? <div className="sidebar-signature-controls">{previous}{list}{next}</div>
+      : list}
     {!sidebar && <ul className="recent-signatures recent-signatures-mobile" tabIndex={0} aria-labelledby={headingId}>{items}</ul>}
   </section>;
 }
