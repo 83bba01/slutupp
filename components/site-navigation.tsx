@@ -3,8 +3,8 @@ import { DesignPicker } from './design-picker';
 
 const live = 'https://www.slutupp.se';
 const footerLinks = [
-  ['Kontakt', '/contact/'], ['Om oss', '/om-oss/'], ['Integritetspolicy', '/integritetspolicy/'],
-  ['Användarvillkor', '/anvandarvillkor/'], ['Tips & Trix', '/articles/'], ['Vad är en namninsamling online?', '/namninsamling/'],
+  ['Kontakt', '/contact'], ['Om oss', '/om-oss'], ['Integritetspolicy', '/integritetspolicy'],
+  ['Användarvillkor', '/anvandarvillkor'], ['Nyheter och tips', '/nyheter'],
 ];
 
 export function SiteNavigation({ staging }: { staging: boolean }) {
@@ -12,7 +12,7 @@ export function SiteNavigation({ staging }: { staging: boolean }) {
     <nav aria-label="Huvudmeny" className="site-nav">
       <Link href="/" className="site-brand">SlutUpp</Link>
       <Link href="/kampanjer">Namninsamlingar</Link>
-      <a href={live + '/articles/'}>Tips &amp; Trix</a>
+      <Link href="/nyheter">Nyheter och tips</Link>
       {staging && <Link href="/kampanj/parker-for-alla-test">Testkampanj</Link>}
       {staging && <DesignPicker />}
       <Link href="/kampanj/skapa" className="site-cta">Skapa namninsamling</Link>
@@ -30,7 +30,8 @@ export function SiteFooter() {
         <small>© {new Date().getFullYear()} SlutUpp</small>
       </div>
       <nav aria-label="Sidfotslänkar">
-        {footerLinks.map(([label, path]) => <a key={path} href={live + path}>{label}</a>)}
+        {footerLinks.map(([label, path]) => <Link key={path} href={path}>{label}</Link>)}
+        <a href={live + '/namninsamling/'}>Vad är en namninsamling online?</a>
       </nav>
     </div>
   </footer>;

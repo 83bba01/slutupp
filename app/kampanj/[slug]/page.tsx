@@ -3,6 +3,8 @@ import { CampaignTimeline } from '../../../components/campaign-timeline';
 import { CampaignMap } from '../../../components/campaign-map';
 import { contactCampaign } from '../../../lib/campaign-contact';
 import QRCode from 'qrcode';
+import { RecentSignatures } from '../../../components/recent-signatures';
+import { ShareIcon } from '../../../components/share-icon';
 import { CampaignSigningForm } from '../../../components/campaign-signing-form';
 import { CampaignSharing } from '../../../components/campaign-sharing';
 import { CommentReport } from '../../../components/comment-report';
@@ -142,17 +144,15 @@ export default async function CampaignPage({ params, searchParams }: {
 
   const siteKey = process.env.RECAPTCHA_SECRET_KEY ? process.env.RECAPTCHA_SITE_KEY ?? '' : '';
 
-  function renderRecentSignatures(headingId: string, sidebar = false) {
-    if (!recent.length) return null;
-    return <section className={sidebar ? "campaign-recent-signatures sidebar-signatures" : "campaign-recent-signatures"} aria-labelledby={headingId}>
-      <h2 id={headingId}>Senaste underskrifter</h2>
-      <ul className="recent-signatures" tabIndex={sidebar ? undefined : 0} aria-labelledby={headingId}>
-        {(sidebar ? recent.slice(0, 3) : recent).map(signature => <li key={signature.id}>
-          <strong>{signature.firstName} {Array.from(signature.lastName.trim())[0]?.toLocaleUpperCase('sv-SE')}.</strong>
-          <time dateTime={signature.createdAt.toISOString()}>{elapsedTime(signature.createdAt, now)}</time>
-        </li>)}
-      </ul>
-    </section>;
+  const recentSignatures = recent.map(signature => ({
+    id: signature.id,
+    name: signature.firstName + ' ' + (Array.from(signature.lastName.trim())[0]?.toLocaleUpperCase('sv-SE') ?? '') + '.',
+    date: signature.createdAt.toISOString(),
+    elapsed: elapsedTime(signature.createdAt, now),
+  }));
+  function commentHref(page: number) {
+    const query = new URLSearchParams({ kommentarer: String(page) });
+    return campaignPath + '?' + query + '#kommentarer';
   }
 
   return <main className="campaign-page">
@@ -162,11 +162,15 @@ export default async function CampaignPage({ params, searchParams }: {
     <div className="campaign-overview">
     <div className="campaign-content">
     <article className="campaign-intro">
-      {slug === 'parker-for-alla-test' && <p className="campaign-demo">Testkampanj · Syntetiska underskrifter och kommentarer</p>}
       <div className="campaign-title-row">
         <h1>{campaign.title}</h1>
         <CommentReport campaign id={'kampanj-' + campaign.id} siteKey={siteKey} action={campaignReportAction} report={reportCampaign} />
       </div>
+      {campaign.categories.length > 0 && <ul className="campaign-category-links" aria-label="Kategorier">
+        {campaign.categories.map(({ category }) => <li key={category.slug}>
+          <Link href={'/kampanjer/' + encodeURIComponent(category.slug)}>{category.name}</Link>
+        </li>)}
+      </ul>}
       {campaign.image && <figure className="campaign-figure">
         <div className="campaign-cover-with-qr">
           <img className="campaign-cover" src={campaignPath + '/bild'} alt={slug === 'parker-for-alla-test' ? 'Grönyta i Tantolunden, Stockholm' : 'Kampanjbild för ' + campaign.title} />
@@ -174,20 +178,17 @@ export default async function CampaignPage({ params, searchParams }: {
         </div>
         {slug === 'parker-for-alla-test' && <figcaption>Tantolunden. Foto <a href="https://commons.wikimedia.org/wiki/File:Tantolunden_2026_1.jpg">Ascilto</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>}
       </figure>}
-      {campaign.categories.length > 0 && <ul className="campaign-category-links" aria-label="Kategorier">
-        {campaign.categories.map(({ category }) => <li key={category.slug}>
-          <Link href={'/kampanjer/' + encodeURIComponent(category.slug)}>{category.name}</Link>
-        </li>)}
-      </ul>}
       <dl className="campaign-meta">
-        <div>
+        {campaign.recipient && <div>
           <dt>Till</dt>
           <dd><strong>{campaign.recipient}</strong></dd>
-        </div>
+        </div>}
         <div>
           <dt>Kampanj av</dt>
           <dd>
-            {campaign.profileImage && <img className="campaign-avatar" src={campaignPath + '/profilbild'} width={48} height={48} alt="" />}
+            {campaign.profileImage
+              ? <img className="campaign-avatar" src={campaignPath + '/profilbild'} width={48} height={48} alt="" />
+              : <span className="campaign-avatar campaign-avatar-placeholder" aria-hidden="true"><ShareIcon name="profile" /></span>}
             <strong>{campaign.organizerName}</strong>
           <details className="campaign-contact" id="kontakta-kampanjagaren" open={!!kontakt}>
             <summary aria-label="Kontakta kampanjägaren" title="Kontakta kampanjägaren">
@@ -215,6 +216,7 @@ export default async function CampaignPage({ params, searchParams }: {
         </div>
       </dl>
 
+      {slug === 'parker-for-alla-test' && <p className="campaign-demo">Testkampanj · Syntetiska underskrifter och kommentarer</p>}
       <h2>Varför är det här viktigt?</h2>
       <RichTextBody body={campaign.body} bodyIsHtml={campaign.bodyIsHtml} />
       {campaign.swishMessage && <section>
@@ -232,7 +234,7 @@ export default async function CampaignPage({ params, searchParams }: {
         <ul>{campaign.history.map((change, index) => <li key={index}>{change.before} → {change.after}</li>)}</ul>
       </details>}
     </article>
-    {renderRecentSignatures('recent-signatures-title')}
+    {recentSignatures.length > 0 && <RecentSignatures signatures={recentSignatures} />}
     {campaign.locationAddress?.trim() && <CampaignMap address={campaign.locationAddress}
       imagePath={process.env.GOOGLE_MAPS_API ? campaignPath + '/karta' : undefined} />}
     <CampaignSharing url={shareUrl} qr={shareQr} title={campaign.title} flyerPath={campaignPath + '/flyer'} />
@@ -248,8 +250,14 @@ export default async function CampaignPage({ params, searchParams }: {
         <CommentReport id={comment.id} siteKey={siteKey} action={reportAction} report={report} />
       </article></li>)}
       </ul>
-      {commentPage > 1 && <p><Link href={campaignPath + '?kommentarer=' + (commentPage - 1) + '#kommentarer'}>Nyare kommentarer</Link></p>}
-      {comments.length > commentsPerPage && <p><Link href={campaignPath + '?kommentarer=' + (commentPage + 1) + '#kommentarer'}>Äldre kommentarer</Link></p>}
+      {(commentPage > 1 || comments.length > commentsPerPage) && <nav className="comment-pagination" aria-label="Bläddra bland kommentarer">
+        {commentPage > 1
+          ? <Link href={commentHref(commentPage - 1)}><ShareIcon name="previous" />Nyare kommentarer</Link>
+          : <span aria-disabled="true"><ShareIcon name="previous" />Nyare kommentarer</span>}
+        {comments.length > commentsPerPage
+          ? <Link href={commentHref(commentPage + 1)}>Äldre kommentarer<ShareIcon name="next" /></Link>
+          : <span aria-disabled="true">Äldre kommentarer<ShareIcon name="next" /></span>}
+      </nav>}
     </section>}
     <CampaignTimeline milestones={campaign.milestones} updates={updates} now={now} />
     </div>
@@ -258,22 +266,31 @@ export default async function CampaignPage({ params, searchParams }: {
         <strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> underskrifter
         {goal && <small>Mål: {goal.threshold.toLocaleString('sv-SE')}</small>}
       </div>
-      <a className="site-cta" href="#skriv-under">Skriv under</a>
+      <a className="site-cta" href="#skriv-under">Skriv under <ShareIcon name="sign" /></a>
       {goal && <progress className="mobile-sign-progress" aria-label="Framsteg mot målet"
         value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />}
     </nav>}
     <aside className="campaign-signing-column" aria-label="Stöd kampanjen">
-      <section className="campaign-goal" aria-label="Underskrifter och mål">
-        <p><strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong> bekräftade underskrifter</p>
-        {goal && <><p>Mål: <strong>{goal.threshold.toLocaleString('sv-SE')}</strong> underskrifter</p>
+      <section className="campaign-goal" aria-labelledby="campaign-goal-heading">
+        <h2 id="campaign-goal-heading" className="campaign-goal-heading">
+          <strong>{campaign.confirmedSignatureCount.toLocaleString('sv-SE')}</strong>
+          {goal && <> av <b>{goal.threshold.toLocaleString('sv-SE')}</b></>} underskrifter
+        </h2>
+        {goal && <>
           <progress aria-label="Framsteg mot målet" value={Math.min(campaign.confirmedSignatureCount, goal.threshold)} max={goal.threshold} />
           {campaign.confirmedSignatureCount >= goal.threshold && <p>Målet är uppnått.</p>}
         </>}
+        {recentSignatures.length > 0 && <div className="sidebar-signatures">
+          <h3 id="sidebar-recent-signatures-title">Senaste underskrifter</h3>
+          <ul className="recent-signatures" tabIndex={0} aria-labelledby="sidebar-recent-signatures-title">
+            {recentSignatures.map(signature => <li key={signature.id}>
+              <strong>{signature.name}</strong><time dateTime={signature.date}>{signature.elapsed}</time>
+            </li>)}
+          </ul>
+        </div>}
       </section>
-    {renderRecentSignatures('sidebar-recent-signatures-title', true)}
     {campaign.status === 'published' && <CampaignSigningForm status={status && messages[status] ? status : undefined}>
       <h2 id="sign-campaign-heading">Skriv under</h2>
-      <p>Efter bekräftelse visas ditt förnamn och efternamnsinitial bland de senaste underskrifterna. Om du lämnar en kommentar visas den med ditt förnamn och datum.</p>
       {status && messages[status] && <p role="status">{messages[status]}</p>}
       <form action={sign}>
         <div className="signature-field-row">
@@ -295,7 +312,7 @@ export default async function CampaignPage({ params, searchParams }: {
           <label><input name="emailUpdates" type="radio" value="no" required /> Nej. Jag önskar ingen vidare info.</label>
           <label><input name="emailUpdates" type="radio" value="yes" required /> Ja, mejla mig om uppdateringar och när den här kampanjen går i mål</label>
         </fieldset>
-        <button type="submit">SKRIV UNDER</button>
+        <button type="submit" className="sign-campaign-button">SKRIV UNDER <ShareIcon name="sign" /></button>
         <small>När du fyller i dina uppgifter och registrerar din underskrift hos oss bekräftar du att informationen är korrekt, att du är minst 18 år samt att du har läst och godkänt vår <a href="https://www.slutupp.se/integritetspolicy/">integritetspolicy</a> och våra <a href="https://www.slutupp.se/anvandarvillkor/">användarvillkor</a>.</small>
       </form>
     </CampaignSigningForm>}

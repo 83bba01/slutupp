@@ -142,11 +142,6 @@ details[open] > summary { margin-bottom: .65rem; }
 [data-design="iris"] .campaign-intro .campaign-goal { background: var(--hero-end); }
 [data-design="lerjord"] .campaign-figure .campaign-cover { aspect-ratio: 1.85 / 1; }
 [data-design="klarhet"] .campaign-goal { border-inline: 0; }
-@media (min-width: 52rem) {
-  [data-design="lerjord"] .campaign-intro .campaign-figure { float: right; width: 43%; margin: 0 0 1.35rem 1.4rem; }
-  [data-design="lerjord"] .campaign-intro::after { display: block; content: ''; clear: both; }
-}
-
 .campaign-overview > *, .campaign-signing-column > * { min-width: 0; }
 .campaign-signing-column > section, #skriv-under { border: 1px solid var(--line); box-shadow: var(--shadow); }
 .campaign-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
@@ -161,11 +156,8 @@ details[open] > summary { margin-bottom: .65rem; }
 }
 .campaign-report > p { position: relative; max-width: 12ch; font-size: .85rem; }
 .recent-signatures, .recent-comments, .campaign-timeline { margin: 0; padding: 0; list-style: none; }
-.recent-signatures { max-height: 13rem; overflow-y: auto; padding-inline-end: .5rem; scrollbar-width: thin; }
-.recent-signatures li { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; padding: .48rem .3rem; }
-.recent-signatures li + li { border-top: 1px solid var(--line); }
-.recent-signatures time, .campaign-timeline time { color: var(--muted); font-size: .87rem; }
-.recent-signatures strong { overflow-wrap: anywhere; }
+.recent-signatures time, .recent-signatures-page time, .campaign-timeline time { color: var(--muted); font-size: .87rem; }
+.recent-signatures strong, .recent-signatures-page strong { overflow-wrap: anywhere; }
 .recent-comments > li { min-width: 0; }
 .campaign-timeline { --icon-size: 2.45rem; }
 .campaign-timeline li { position: relative; display: grid; grid-template-columns: var(--icon-size) minmax(0, 1fr); gap: .8rem; align-items: start; }
@@ -187,13 +179,9 @@ details[open] > summary { margin-bottom: .65rem; }
   }
 }
 @media (max-width: 51.999rem) {
-  .recent-signatures, .recent-comments {
-    display: flex; gap: .65rem; max-height: none; overflow-x: auto; overscroll-behavior-inline: contain;
+  .recent-comments {
+    display: flex; gap: .65rem; overflow-x: auto; overscroll-behavior-inline: contain;
     scroll-snap-type: inline proximity; padding: .2rem .15rem .65rem; scrollbar-width: thin;
-  }
-  .recent-signatures li, .recent-signatures li + li {
-    flex: 0 0 min(68%, 9rem); display: grid; gap: .15rem; align-content: start; padding: .6rem .75rem;
-    border: 1px solid var(--line); border-radius: max(.3rem, calc(var(--radius) / 2)); scroll-snap-align: start;
   }
   .recent-comments > li { flex: 0 0 min(84%, 18rem); scroll-snap-align: start; }
   .recent-comments .campaign-comment { margin: 0; border-color: var(--line); }
@@ -204,7 +192,7 @@ details[open] > summary { margin-bottom: .65rem; }
 .comment-report-button { display: inline-flex; gap: .4rem; align-items: center; }
 
 .campaign-meta {
-  display: flex; flex-wrap: wrap; column-gap: 1.8rem; row-gap: .5rem;
+  display: grid; gap: .65rem;
   margin: 0 0 1.4rem; text-align: start;
 }
 .campaign-meta > div { min-width: 0; }
@@ -220,7 +208,6 @@ details[open] > summary { margin-bottom: .65rem; }
   background: var(--surface); border: 1px solid var(--line); padding: 1rem;
   border-radius: var(--radius); box-shadow: var(--shadow);
 }
-.campaign-meta:has(.campaign-contact[open]) > div:first-child { flex-basis: 100%; }
 .campaign-meta:has(.campaign-contact[open]) dd { flex-wrap: wrap; }
 .campaign-contact[open] { flex-basis: 100%; }
 .mobile-sign-bar { display: none; }
@@ -236,7 +223,7 @@ details[open] > summary { margin-bottom: .65rem; }
   .mobile-sign-count small { display: block; font-size: 1.1rem; color: var(--muted); }
   .mobile-sign-bar a { text-decoration: none; white-space: nowrap; }
   .mobile-sign-progress { grid-column: 1 / -1; width: 100%; height: .65rem; accent-color: var(--accent); }
-  .campaign-signing-column > .campaign-goal, .sidebar-signatures,
+  .campaign-signing-column > .campaign-goal,
   #skriv-under:not(:target):not([data-sign-status]) { display: none; }
   #skriv-under { scroll-margin-block-start: 1rem; }
 }
@@ -272,18 +259,6 @@ details[open] > summary { margin-bottom: .65rem; }
 .update-editor .tiptap > :first-child, .rich-text-body > :first-child { margin-top: 0; }
 .rich-text-body { white-space: normal; }
 
-@media screen and (min-width: 52rem) {
-  .campaign-content .recent-signatures {
-    display: flex; gap: .65rem; max-height: none; overflow-x: auto;
-    padding: .2rem .15rem .65rem; scroll-snap-type: inline proximity;
-  }
-  .campaign-content .recent-signatures li {
-    flex: 0 0 max(8rem, calc((100% - 1.95rem) / 4));
-    display: grid; align-content: start; gap: .15rem; padding: .6rem .75rem; box-sizing: border-box;
-    border: 1px solid var(--line); border-radius: max(.3rem, calc(var(--radius) / 2)); scroll-snap-align: start;
-  }
-}
-
 .campaign-timeline-update { scroll-margin-block: 1rem; }
 .campaign-timeline-update h3 { margin: 0 0 .2rem; }
 .campaign-timeline-update:target > div {
@@ -315,7 +290,6 @@ details[open] > summary { margin-bottom: .65rem; }
 .campaign-list-card progress { display: block; width: 100%; max-width: 30rem; height: .55rem; accent-color: var(--accent); }
 .campaign-list-card .campaign-category-links { margin: .55rem 0 0; }
 .campaign-avatar { display: block; object-fit: cover; border-radius: 50%; flex: none; }
-.campaign-recent-signatures { margin: 1.4rem 0 0; background: var(--surface); border: 1px solid var(--line); }
 .campaign-comment { position: relative; }
 .campaign-comment > header { padding-inline: 1.8rem 2rem; }
 .campaign-comment-quote {
@@ -340,9 +314,6 @@ details[open] > summary { margin-bottom: .65rem; }
 @media screen and (min-width: 52rem) {
   .campaign-signing-column { align-self: stretch; }
   .campaign-signing-column > section { padding: clamp(.85rem, 1.65vw, 1.25rem); }
-  .campaign-signing-column .sidebar-signatures { margin: 0 0 1rem; }
-  .sidebar-signatures .recent-signatures { max-height: none; overflow: visible; padding: 0; }
-  .sidebar-signatures h2 { font-size: 1.05rem; }
   #skriv-under {
     position: sticky;
     top: min(1rem, calc(100dvh - var(--signing-form-height, 0px) - 1rem));
@@ -363,7 +334,82 @@ details[open] > summary { margin-bottom: .65rem; }
   align-items: end;
 }
 .signature-field-row label, #skriv-under fieldset { min-width: 0; }
-.share-flyer { margin-block-start: .7rem; }
-.share-flyer summary { color: var(--accent); font-weight: 400; }
-.share-flyer ul { display: flex; flex-wrap: wrap; gap: .45rem 1rem; margin: 0; padding: 0; list-style: none; }
-.share-flyer a { text-decoration: none; }
+@media screen {
+  .campaign-page { --campaign-card-gap: 1rem; }
+  .campaign-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--campaign-card-gap); }
+  .campaign-content > *, .campaign-signing-column > section { margin-block: 0; }
+  .campaign-signing-column > section + section { margin-block-start: var(--campaign-card-gap); }
+  .campaign-overview + .campaign-report-footer { margin-block-start: var(--campaign-card-gap); }
+}
+.campaign-title-row h1 { margin-block-end: .35rem; }
+.campaign-figure { margin-block-start: .85rem; }
+.campaign-avatar-placeholder {
+  display: grid; place-items: center; width: 48px; height: 48px;
+  background: var(--hero-end); color: var(--muted); border: 1px solid var(--line); box-sizing: border-box;
+}
+.campaign-avatar-placeholder svg { width: 22px; height: 22px; }
+.sign-campaign-button, .mobile-sign-bar .site-cta { display: inline-flex; gap: .5rem; align-items: center; }
+.campaign-goal-heading { margin-block-end: .65rem; font-size: 1rem; }
+.campaign-goal-heading strong { font-size: clamp(1.7rem, 3vw, 2.45rem); }
+.campaign-goal-heading b { font-size: clamp(1.25rem, 2vw, 1.65rem); }
+.sidebar-signatures { margin-block-start: .8rem; }
+.sidebar-signatures h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.recent-signatures, .recent-signatures-page {
+  display: flex; min-width: 0; gap: .55rem; margin: 0; padding: 0; list-style: none;
+}
+.recent-signatures {
+  overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline proximity;
+  padding: .2rem .15rem .4rem; scrollbar-width: thin;
+}
+.recent-signatures li, .recent-signatures-page li {
+  display: grid; align-content: start; gap: .1rem; min-width: 0;
+  border: 1px solid var(--line); border-radius: max(.3rem, calc(var(--radius) / 2)); padding: .45rem .6rem;
+}
+.recent-signatures li { flex: 0 0 7.5rem; scroll-snap-align: start; }
+.recent-signatures-page li { flex: 1; }
+.recent-signatures-mobile { display: none; }
+@media screen and (max-width: 51.999rem) {
+  .recent-signatures-header .signature-pagination, .recent-signatures-page { display: none; }
+  .recent-signatures-mobile { display: flex; }
+}
+.recent-signatures-header, .comment-pagination {
+  display: flex; justify-content: space-between; align-items: center; gap: .45rem;
+}
+.recent-signatures-header { margin-block-end: .65rem; }
+.recent-signatures-header h2 { margin: 0; }
+.signature-pagination { display: flex; gap: .35rem; }
+.signature-pagination button {
+  display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0;
+  border: 1px solid var(--line); color: var(--accent); background: var(--surface);
+}
+.signature-pagination button:hover:not(:disabled) { background: var(--hero-end); }
+.comment-pagination { margin-block-start: .9rem; }
+.comment-pagination :is(a, span) { display: inline-flex; align-items: center; gap: .3rem; text-decoration: none; }
+.comment-pagination span { color: var(--muted); opacity: .7; }
+.comment-pagination svg { flex: none; }
+.comment-pagination a:hover { text-decoration: underline; }
+.campaign-sharing .share-qr { margin-block-start: .75rem; }
+.share-qr-actions { min-width: 0; }
+.share-print-row { display: flex; align-items: center; flex-wrap: nowrap; gap: .5rem .85rem; }
+.share-print-row .share-print, .share-flyer summary {
+  display: inline-flex; align-items: center; gap: .3rem; text-align: start;
+  padding: .15rem 0; color: var(--accent); font-weight: 400;
+}
+.share-flyer { position: relative; }
+.share-flyer summary::-webkit-details-marker { display: none; }
+.share-flyer[open] summary { margin: 0; }
+.share-flyer ul {
+  position: absolute; z-index: 1; inset: calc(100% + .3rem) 0 auto auto; width: max-content;
+  margin: 0; padding: .35rem .7rem; list-style: none;
+  border: 1px solid var(--line); border-radius: .45rem; background: var(--surface); box-shadow: var(--shadow);
+}
+.share-flyer a { display: block; padding-block: .3rem; text-decoration: none; }
+@media (max-width: 36rem) {
+  .campaign-sharing .share-qr { align-items: start; }
+  .share-qr-actions { font-size: .85rem; }
+}
+.information-page { max-width: 46rem; }
+.information-page article { border: 1px solid var(--line); box-shadow: var(--shadow); }
+.information-page article > :last-child { margin-block-end: 0; }
+.information-page article h2:not(:first-child) { margin-block-start: 1.65rem; }
+.information-page time { color: var(--muted); font-size: .9rem; }

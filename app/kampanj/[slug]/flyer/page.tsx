@@ -36,13 +36,13 @@ export default async function CampaignFlyerPage({ params, searchParams }: {
   const excerpt = flyerExcerpt(campaign.body, campaign.bodyIsHtml);
   const copies = antal === '2' ? 2 : 1;
 
-  return <main className={styles.page}>
-    <style>{'@page { size: A4 portrait; margin: 12mm; }'}</style>
+  return <main className={styles.page} data-copies={copies}>
+    <style>{copies === 2 ? '@page { size: A4 landscape; margin: 12mm; }' : '@page { size: A4 portrait; margin: 12mm; }'}</style>
     <div className={styles.toolbar}>
       <a href={campaignPath}>Till namninsamlingen</a>
       <PrintFlyerButton />
     </div>
-    <div className={styles.sheet} data-copies={copies}>
+    <div className={styles.sheet}>
       {Array.from({ length: copies }, (_, index) => <article className={styles.flyer} key={index}>
         <header>
           <p className={styles.eyebrow}>Namninsamling på SlutUpp</p>

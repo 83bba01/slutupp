@@ -46,21 +46,25 @@ export function CampaignSharing({ url, qr, title, flyerPath }: { url: string; qr
       {links.map(([icon, label, href]) => <a key={icon} href={href} target={icon === 'email' ? undefined : '_blank'} rel="noopener noreferrer" aria-label={label}>
         <ShareIcon name={icon} /><span className="share-action-label">{label}</span>
       </a>)}
-      <button className="share-print" type="button" aria-label="Skriv ut" onClick={() => window.print()}>
+      {!flyerPath && <button className="share-print" type="button" aria-label="Skriv ut" onClick={() => window.print()}>
         <ShareIcon name="print" /><span className="share-action-label">Skriv ut</span>
-      </button>
+      </button>}
     </div>
-    {flyerPath && <details className="share-flyer">
-      <summary>Skriv ut flyer</summary>
-      <ul>
-        <li><a href={flyerPath + '?antal=1'} target="_blank" rel="noopener">En flyer per A4</a></li>
-        <li><a href={flyerPath + '?antal=2'} target="_blank" rel="noopener">Två flyers per A4</a></li>
-      </ul>
-    </details>}
-    <p className="share-qr"><img src={qr} width={100} height={100} alt="QR-kod till kampanjen" />
-      <a href={qr} download="slutupp-kampanj-qr.png" aria-label="Ladda ner QR-koden">
-        Ladda hem QR-kod med länk till kampanjen
-      </a>
-    </p>
+    <div className="share-qr">
+      <img src={qr} width={100} height={100} alt="QR-kod till kampanjen" />
+      <div className="share-qr-actions">
+        {flyerPath && <div className="share-print-row">
+          <button type="button" className="share-print" onClick={() => window.print()}><ShareIcon name="print" /> Skriv ut QR-kod</button>
+          <details className="share-flyer">
+            <summary><ShareIcon name="flyer" /> Skriv ut flyers</summary>
+            <ul>
+              <li><a href={flyerPath + '?antal=1'} target="_blank" rel="noopener">En flyer · stående A4</a></li>
+              <li><a href={flyerPath + '?antal=2'} target="_blank" rel="noopener">Två flyers · liggande A4</a></li>
+            </ul>
+          </details>
+        </div>}
+        <a href={qr} download="slutupp-kampanj-qr.png">Ladda hem QR-kod</a>
+      </div>
+    </div>
   </section>;
 }

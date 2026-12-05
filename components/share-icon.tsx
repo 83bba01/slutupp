@@ -9,6 +9,11 @@ const brandPaths = {
 const utilityPaths = {
   copy: 'M8 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z',
   email: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm-2 2 10 7L22 7',
+  sign: 'M12 19h9M4 20l4-.8 11-11a2.1 2.1 0 0 0-3-3L5 16l-1 4Zm10-13 3 3',
+  flyer: 'M6 3h8l4 4v14H6zM14 3v5h5M9 12h6m-6 4h6',
+  previous: 'm14 6-6 6 6 6',
+  next: 'm10 6 6 6-6 6',
+  profile: 'M20 21v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2m8-11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
   print: 'M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6zM17 12h2',
 } as const;
 
