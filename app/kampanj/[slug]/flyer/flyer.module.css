@@ -26,7 +26,7 @@
 .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2mm; }
 .meta dt { color: #395347; }
 .meta dd { font-weight: 650; }
-.invitation { display: grid; gap: 2mm; padding-top: 2mm; }
+.invitation { display: grid; gap: 2mm; padding-top: 2mm; text-align: center; }
 .invitation p { font-size: .8rem; font-weight: 650; }
 .invitation a { color: #17241d; text-decoration: none; }
 .page[data-copies="2"] { max-width: 273mm; }
@@ -39,6 +39,8 @@
   .toolbar { display: none; }
   .page { width: 100%; margin: 0; padding: 0; }
   .flyer { min-height: 270mm; break-inside: avoid; }
+  /* The cut divides the inner gap into two margins of 12 mm each. */
+  .page[data-copies="2"] .sheet { column-gap: 24mm; }
   .page[data-copies="2"] .flyer {
     min-height: 183mm; padding: 5mm; gap: 2mm; font-size: 9.5pt;
   }

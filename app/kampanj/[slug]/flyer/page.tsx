@@ -32,6 +32,7 @@ export default async function CampaignFlyerPage({ params, searchParams }: {
 
   const campaignPath = '/kampanj/' + encodeURIComponent(slug);
   const url = new URL('/s/' + campaign.shortCode, process.env.APP_URL ?? 'https://tstv2.slutupp.se');
+  const displayedHost = url.hostname === 'slutupp.se' ? 'www.slutupp.se' : url.host;
   const qr = await QRCode.toDataURL(url.toString(), { width: 400, margin: 4 });
   const excerpt = flyerExcerpt(campaign.body, campaign.bodyIsHtml);
   const copies = antal === '2' ? 2 : 1;
@@ -69,8 +70,8 @@ export default async function CampaignFlyerPage({ params, searchParams }: {
         </dl>
         {excerpt && <p className={styles.excerpt}>{excerpt}</p>}
         <footer className={styles.invitation}>
-          <a href={url.toString()}>{url.host + url.pathname}</a>
-          <p>Skapa en kampanj med namninsamling och stöd för donationer gratis på <a href="https://www.slutupp.se">www.slutupp.se</a></p>
+          <a href={url.toString()}>Läs mer på {displayedHost + url.pathname}</a>
+          <p>Skapa en gratis kampanj med namninsamling och stöd för donationer på <a href="https://www.slutupp.se">www.slutupp.se</a></p>
         </footer>
       </article>)}
     </div>
